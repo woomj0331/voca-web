@@ -3,7 +3,8 @@
 {% block body %}
 <h1>시험 결과</h1>
 <section class="card">
-  <p class="big">{{ right }} / {{ total }} 정답 ({{ rate }}점)</p>
+  <div class="ring{{ ' ring-gold' if rate == 100 }}" style="--p: {{ rate }}"><b>{{ rate }}점</b><small>{{ right }} / {{ total }}</small></div>
+  <p class="big center">{{ right }} / {{ total }} 정답 ({{ rate }}점)</p>
   <div class="bar"><span style="width: {{ rate }}%"></span></div>
 </section>
 

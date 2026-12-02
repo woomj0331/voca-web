@@ -68,6 +68,43 @@
       .catch(function () { /* 서버 렌더링된 값이 이미 보이므로 조용히 둔다 */ });
   }
 
+  // ── 숫자 카운트업: 대시보드의 숫자가 0 에서 올라가며 나타난다(움직임 줄이기 설정이면 건너뛴다).
+  function countUp(node) {
+    var target = parseInt(node.textContent, 10);
+    if (isNaN(target) || target <= 0 || String(target) !== node.textContent.trim()) { return; }
+    var started = null;
+    function step(now) {
+      if (started === null) { started = now; }
+      var t = Math.min((now - started) / 900, 1);
+      var eased = 1 - Math.pow(1 - t, 3);
+      node.textContent = String(Math.round(target * eased));
+      if (t < 1) { window.requestAnimationFrame(step); } else { node.textContent = String(target); }
+    }
+    node.textContent = "0";
+    window.requestAnimationFrame(step);
+  }
+  if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    document.querySelectorAll("[data-bind]").forEach(countUp);
+  }
+
+  // ── 키보드 단축키: 스페이스 = 카드 뒤집기, → = 다음 카드, 1~4 = 객관식 보기 고르기
+  document.addEventListener("keydown", function (event) {
+    var tag = event.target && event.target.tagName ? event.target.tagName.toLowerCase() : "";
+    if (tag === "input" && event.target.type !== "checkbox" && event.target.type !== "radio") { return; }
+    if (tag === "textarea" || tag === "select" || event.ctrlKey || event.metaKey || event.altKey) { return; }
+    var flip = document.getElementById("flip");
+    if (event.key === " " && flip) {
+      event.preventDefault();
+      flip.checked = !flip.checked;
+    } else if (event.key === "ArrowRight" && document.getElementById("study-next")) {
+      document.getElementById("study-next").click();
+    } else if (/^[1-4]$/.test(event.key)) {
+      var choices = document.querySelectorAll('input[name="response"][type="radio"]');
+      var pick = choices[Number(event.key) - 1];
+      if (pick) { pick.checked = true; pick.focus(); }
+    }
+  });
+
   // 뒤로 가기 등으로 캐시된 화면이 다시 보일 때도 최신 값으로 맞춘다.
   window.addEventListener("pageshow", function (event) {
     if (event.persisted) { refreshDashboard(); }

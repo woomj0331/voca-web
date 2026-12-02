@@ -19,20 +19,30 @@
 <section class="card flash">
   <p class="hint">{{ index + 1 }} / {{ plan|length }} · <span class="tag tag-{{ item.tag }}">{{ TAG_LABELS[item.tag] }}</span></p>
   <div class="fav-top">{{ fav_button(item.word.id, item.word.id in favs) }}</div>
-  <p class="big">{{ item.word.term }}</p>
-  {% if item.word.pronunciation %}<p class="phon">{{ item.word.pronunciation }}</p>{% endif %}
-  <details>
-    <summary>뜻 보기</summary>
-    <p class="big meaning">{{ item.word.meaning }}</p>
-    {% if item.word.example %}<p class="example">{{ item.word.example }}</p>{% endif %}
-  </details>
+  <div class="flip">
+    <input type="checkbox" id="flip" class="flip-input" aria-label="뜻 보기">
+    <label for="flip" class="flip-card">
+      <span class="flip-inner">
+        <span class="face front">
+          <span class="big">{{ item.word.term }}</span>
+          {% if item.word.pronunciation %}<span class="phon">{{ item.word.pronunciation }}</span>{% endif %}
+          <span class="hint">카드를 눌러 뜻 보기 (스페이스 키)</span>
+        </span>
+        <span class="face back">
+          <span class="big meaning">{{ item.word.meaning }}</span>
+          {% if item.word.example %}<span class="example">{{ item.word.example }}</span>{% endif %}
+          <span class="hint">다시 누르면 앞면</span>
+        </span>
+      </span>
+    </label>
+  </div>
   <form method="post" action="/study/next">
     <input type="hidden" name="day" value="{{ day }}">
     <input type="hidden" name="per_day" value="{{ per_day }}">
     <input type="hidden" name="i" value="{{ index }}">
     <input type="hidden" name="word_id" value="{{ item.word.id }}">
     <input type="hidden" name="tag" value="{{ item.tag }}">
-    <button type="submit">외웠어요, 다음</button>
+    <button type="submit" id="study-next">외웠어요, 다음 →</button>
   </form>
 </section>
 {% else %}
