@@ -4,6 +4,14 @@
 <h1>설정</h1>
 {% if msg %}<p class="notice">{{ msg }}</p>{% endif %}
 {% for error in errors %}<p class="notice error">{{ error }}</p>{% endfor %}
+<section class="card">
+  <h2>계정</h2>
+  <form class="row" method="post" action="/logout">
+    <span>로그인한 계정: <b>{{ current_user.username }}</b></span>
+    <button type="submit" class="logout-btn account-logout">로그아웃</button>
+  </form>
+  <p class="hint">설정과 학습 기록은 계정마다 따로 저장됩니다.</p>
+</section>
 <form method="post" action="/settings">
   <section class="card">
     <h2>암기</h2>
