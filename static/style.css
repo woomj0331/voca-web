@@ -25,6 +25,7 @@ th { color: #52606d; font-weight: 600; font-size: .9rem; }
 .hint { color: #7b8794; font-size: .9rem; font-weight: 400; }
 .empty { color: #7b8794; }
 .notice { background: #e6f0ff; border-left: 4px solid #1e6bd6; padding: 10px 14px; border-radius: 4px; }
+.notice.error { background: #fdeaea; border-left-color: #d64545; }
 .big { font-size: 2rem; font-weight: 700; margin: 12px 0; }
 .big.meaning { color: #1e6bd6; font-size: 1.6rem; }
 .flash { text-align: center; }

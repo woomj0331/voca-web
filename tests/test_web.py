@@ -199,12 +199,78 @@ class StatsTest(WebTestCase):
         self.assertRegex(stats, r"<td>1 / 1</td>")                      # TOP 오답 단어의 틀린 횟수
 
 
+class SettingsTest(WebTestCase):
+    """VOCA-FR-061, 062: 설정 화면에서 바꾼 값이 DB에 저장되고 다른 화면에 반영된다."""
+
+    FORM = {"per_day": "5", "prev_ratio": "60", "wrong_ratio": "0", "exam_count": "7",
+            "exam_direction": "ko_en", "exam_types": ["ox", "mc4"]}
+
+    def save(self, **overrides):
+        data = dict(self.FORM)
+        data.update(overrides)
+        return self.client.post("/settings", data=data)
+
+    def test_empty_db_shows_defaults(self):
+        page = self.client.get("/settings").get_data(as_text=True)
+        self.assertIn('name="per_day" value="10"', page)
+        self.assertIn('name="prev_ratio" value="30"', page)
+        self.assertIn('name="exam_count" value="10"', page)
+
+    def test_saved_values_survive_restart(self):       # VOCA-FR-062
+        self.assertEqual(self.save().status_code, 302)
+        restarted = create_app(self.db_path).test_client()    # 앱을 새로 띄워도 DB에서 읽는다
+        page = restarted.get("/settings").get_data(as_text=True)
+        self.assertIn('name="per_day" value="5"', page)
+        self.assertIn('name="prev_ratio" value="60"', page)
+        self.assertRegex(page, r'value="ko_en" checked')
+        self.assertRegex(page, r'value="ox" checked')
+        self.assertNotRegex(page, r'value="short" checked')
+        self.assertEqual(len(self.rows("SELECT * FROM settings")), 6)
+
+    def test_saving_twice_overwrites(self):
+        self.save()
+        self.save(per_day="8")
+        self.assertEqual(self.rows("SELECT value FROM settings WHERE name = 'per_day'")[0][0], "8")
+
+    def test_invalid_input_is_not_saved(self):
+        for bad in ({"per_day": "0"}, {"per_day": "abc"}, {"prev_ratio": "101"},
+                    {"exam_count": "1000"}, {"exam_direction": "zz"}, {"exam_types": []}):
+            response = self.save(**bad)
+            self.assertEqual(response.status_code, 400, bad)
+        self.assertEqual(self.rows("SELECT * FROM settings"), [])
+
+    def test_per_day_setting_drives_study_and_stats(self):
+        self.load_sample()                                # 31개
+        self.save(per_day="5")
+        study = self.client.get("/study").get_data(as_text=True)
+        self.assertIn("1 / 5", study)
+        self.assertIn("전체 7일차", study)                 # ceil(31 / 5)
+        self.assertIn("하루 5개 기준", self.client.get("/").get_data(as_text=True))
+        override = self.client.get("/study?per_day=3").get_data(as_text=True)
+        self.assertIn("1 / 3", override)                  # 주소에 적은 값이 우선
+
+    def test_ratio_setting_changes_review_count(self):
+        self.load_sample()
+        self.save(per_day="10", prev_ratio="60")
+        study = self.client.get("/study?day=2").get_data(as_text=True)
+        self.assertIn("1 / 16", study)                    # 신규 10 + 전날 복습 ceil(10 × 0.6) = 6
+        self.assertIn("전날 복습 60%", study)
+
+    def test_exam_form_uses_saved_defaults(self):
+        self.save()
+        page = self.client.get("/exam").get_data(as_text=True)
+        self.assertIn('name="count" value="7"', page)
+        self.assertRegex(page, r'value="ko_en" checked')
+        self.assertRegex(page, r'value="ox" checked')
+        self.assertNotRegex(page, r'value="short" checked')
+
+
 class LinkRuleTest(WebTestCase):
     """R-04: 첫 화면과 주요 화면의 주소는 따옴표로 감싼 '/' 시작 경로여야 한다."""
 
     def test_no_host_or_unquoted_attributes(self):
         self.load_sample()
-        for path in ("/", "/words", "/study", "/exam"):
+        for path in ("/", "/words", "/study", "/exam", "/settings"):
             html = self.client.get(path).get_data(as_text=True)
             self.assertNotRegex(html, r"https?://", path)
             self.assertNotRegex(html, r"""(?:href|src|action)=[^"'\s]""", path)

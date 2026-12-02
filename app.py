@@ -17,10 +17,10 @@ from flask import Flask, abort, g, redirect, render_template, request, url_for
 
 import db
 import exam
+import settings
 import store
 import study_plan
 
-DEFAULT_PER_DAY = 10
 MAX_PER_DAY = 200
 MAX_EXAM_QUESTIONS = 100
 TOP_WRONG_LIMIT = 10
@@ -69,7 +69,7 @@ def create_app(db_path=None):
 
     @app.route("/")
     def home():
-        per_day = to_int(request.args.get("per_day"), DEFAULT_PER_DAY, 1, MAX_PER_DAY)
+        per_day = to_int(request.args.get("per_day"), store.get_settings(conn())["per_day"], 1, MAX_PER_DAY)
         return render_template(
             "stats.html", per_day=per_day, progress=store.progress_summary(conn(), per_day),
             by_exam=store.score_by_exam(conn()), by_date=store.score_by_date(conn()),
@@ -136,19 +136,23 @@ def create_app(db_path=None):
 
     @app.route("/study")
     def study():
-        per_day = to_int(request.args.get("per_day"), DEFAULT_PER_DAY, 1, MAX_PER_DAY)
+        saved = store.get_settings(conn())
+        per_day = to_int(request.args.get("per_day"), saved["per_day"], 1, MAX_PER_DAY)
         progress = store.progress_summary(conn(), per_day)
         day = to_int(request.args.get("day"), progress["current_day"], 1)
         index = to_int(request.args.get("i"), 0, 0)
-        plan = study_plan.build_day_plan(store.all_words(conn()), store.test_stats(conn()), day, per_day)
+        plan = study_plan.build_day_plan(
+            store.all_words(conn()), store.test_stats(conn()), day, per_day,
+            prev_ratio=saved["prev_ratio"] / 100, wrong_ratio=saved["wrong_ratio"] / 100)
         item = plan[index] if index < len(plan) else None
         return render_template("study.html", day=day, per_day=per_day, index=index, plan=plan,
-                               item=item, total_days=progress["total_days"])
+                               item=item, total_days=progress["total_days"],
+                               prev_ratio=saved["prev_ratio"])
 
     @app.post("/study/next")
     def study_next():
         day = to_int(request.form.get("day"), 1, 1)
-        per_day = to_int(request.form.get("per_day"), DEFAULT_PER_DAY, 1, MAX_PER_DAY)
+        per_day = to_int(request.form.get("per_day"), store.get_settings(conn())["per_day"], 1, MAX_PER_DAY)
         index = to_int(request.form.get("i"), 0, 0)
         word_id = to_int(request.form.get("word_id"), 0)
         tag = request.form.get("tag", "")
@@ -160,19 +164,38 @@ def create_app(db_path=None):
             abort(400)
         return redirect(url_for("study", day=day, per_day=per_day, i=index + 1))
 
+    # ---------- 설정 (VOCA-FR-061, 062) ----------
+
+    @app.route("/settings")
+    def settings_page():
+        return render_template("settings.html", values=store.get_settings(conn()),
+                               msg=request.args.get("msg", ""), errors=[], types=exam.TYPES,
+                               directions=exam.DIRECTIONS)
+
+    @app.post("/settings")
+    def settings_save():
+        values, errors = settings.parse_form(request.form)
+        if errors:   # 잘못된 입력은 저장하지 않고, 입력했던 값을 그대로 보여 준다
+            shown = {**store.get_settings(conn()), **{k: v for k, v in values.items() if v}}
+            return render_template("settings.html", values=shown, msg="", errors=errors,
+                                   types=exam.TYPES, directions=exam.DIRECTIONS), 400
+        store.save_settings(conn(), values)
+        return redirect(url_for("settings_page", msg="설정을 저장했습니다."))
+
     # ---------- 시험 ----------
 
     @app.route("/exam")
     def exam_form():
         return render_template("exam_form.html", total=store.count_words(conn()),
                                msg=request.args.get("msg", ""), types=exam.TYPES,
-                               directions=exam.DIRECTIONS)
+                               directions=exam.DIRECTIONS, defaults=store.get_settings(conn()))
 
     @app.post("/exam/start")
     def exam_start():
         word_list = store.all_words(conn())
-        count = to_int(request.form.get("count"), 10, 1, MAX_EXAM_QUESTIONS)
-        direction = request.form.get("direction", exam.DIRECTION_EN_KO)
+        saved = store.get_settings(conn())
+        count = to_int(request.form.get("count"), saved["exam_count"], 1, MAX_EXAM_QUESTIONS)
+        direction = request.form.get("direction", saved["exam_direction"])
         types = [t for t in request.form.getlist("types") if t in exam.TYPES]
         if direction not in exam.DIRECTIONS:
             direction = exam.DIRECTION_EN_KO

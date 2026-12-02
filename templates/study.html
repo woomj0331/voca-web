@@ -9,7 +9,7 @@
     <label>하루 단어 수 <input type="number" name="per_day" value="{{ per_day }}" min="1" max="200" required></label>
     <button type="submit">이 일차로 시작</button>
   </form>
-  <p class="hint">전체 {{ total_days }}일차. 신규 단어 + 전날 복습 30% + 자주 틀린 단어가 섞입니다.</p>
+  <p class="hint">전체 {{ total_days }}일차. 신규 단어 + 전날 복습 {{ prev_ratio }}% + 자주 틀린 단어가 섞입니다. <a href="/settings">설정에서 바꾸기</a></p>
 </section>
 
 {% if not plan %}
