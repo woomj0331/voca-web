@@ -332,11 +332,13 @@ def daily_activity(conn, today, days):
     studied = 암기한 카드 수, answered = 푼 시험 문항 수, right = 맞힌 수. 기록 없는 날도 0으로 채운다.
     """
     start = today - timedelta(days=days - 1)
-    study = {row["day"]: row["n"] for row in conn.execute(
-        "SELECT substr(studied_at, 1, 10) AS day, COUNT(*) AS n FROM study_log GROUP BY day")}
-    exam = {row["day"]: (row["n"], row["right_count"]) for row in conn.execute(
-        """SELECT substr(answered_at, 1, 10) AS day, COUNT(*) AS n, SUM(correct) AS right_count
-           FROM exam_items WHERE correct IS NOT NULL GROUP BY day""")}
+    # 별칭을 day 로 쓰면 GROUP BY day 가 study_log.day(일차 칸)로 해석돼 모든 날이 한 줄로 합쳐진다.
+    # 그래서 테이블 칸과 겹치지 않는 이름(stamp)을 쓴다.
+    study = {row["stamp"]: row["n"] for row in conn.execute(
+        "SELECT substr(studied_at, 1, 10) AS stamp, COUNT(*) AS n FROM study_log GROUP BY stamp")}
+    exam = {row["stamp"]: (row["n"], row["right_count"]) for row in conn.execute(
+        """SELECT substr(answered_at, 1, 10) AS stamp, COUNT(*) AS n, SUM(correct) AS right_count
+           FROM exam_items WHERE correct IS NOT NULL GROUP BY stamp""")}
     result = []
     for offset in range(days):
         day = start + timedelta(days=offset)

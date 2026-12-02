@@ -202,6 +202,23 @@ class DashboardTest(WebTestCase):
         self.assertEqual(data["streak_days"], 3)
         self.assertEqual(data["today"]["percent"], 100)
         self.assertTrue(data["today"]["goal_reached"])
+        self.assertEqual([d["total"] for d in data["week"]], [0, 0, 0, 0, 30, 30, 30])   # 날짜별로 따로
+
+    def test_week_graph_keeps_each_day_separate(self):
+        """회귀: study_log.day(일차)가 모두 같아도 날짜별 막대는 따로 나와야 한다."""
+        self.load_sample()
+        conn = db.connect(self.db_path)
+        try:
+            for back, count in {6: 4, 5: 9, 3: 12, 1: 15}.items():
+                stamp = (date.today() - timedelta(days=back)).isoformat() + "T09:00:00"
+                for _ in range(count):
+                    conn.execute("INSERT INTO study_log (word_id, day, tag, studied_at) VALUES (1, 1, 'new', ?)", (stamp,))
+            conn.commit()
+        finally:
+            conn.close()
+        week = self.client.get("/api/dashboard").get_json()["week"]
+        self.assertEqual([d["studied"] for d in week], [4, 9, 0, 12, 0, 15, 0])
+        self.assertEqual(len(set(d["date"] for d in week)), 7)
 
     def test_home_page_shows_dashboard_and_word_of_day(self):
         self.client.post("/words/add", data={"term": "apple", "meaning": "사과", "pronunciation": "/a/", "example": "An apple."})
