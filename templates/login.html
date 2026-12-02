@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}로그인{% endblock %}
+{% block body %}
+<div class="auth-page">
+  <section class="card auth-card">
+    <h1>로그인</h1>
+    <p class="sub">계정으로 로그인해 학습을 이어가세요.</p>
+    {% if msg %}<p class="notice">{{ msg }}</p>{% endif %}
+    {% for error in errors %}<p class="notice error">{{ error }}</p>{% endfor %}
+    <form method="post" action="/login">
+      <label class="field"><span>아이디</span>
+        <input name="username" value="{{ username }}" autocomplete="username" required maxlength="20" autofocus></label>
+      <label class="field"><span>비밀번호</span>
+        <input type="password" name="password" autocomplete="current-password" required maxlength="128"></label>
+      <button type="submit">로그인</button>
+    </form>
+    <p class="auth-alt">계정이 없으신가요? <a href="/register">회원가입</a></p>
+  </section>
+</div>
+{% endblock %}

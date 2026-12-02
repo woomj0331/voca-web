@@ -93,7 +93,7 @@ def create_app(db_path=None):
         if g.user is None and request.endpoint is not None and request.endpoint not in PUBLIC_ENDPOINTS:
             if request.path.startswith("/api/"):
                 return jsonify(error="로그인이 필요합니다."), 401
-            return redirect(url_for("home", msg="로그인이 필요합니다."))
+            return redirect(url_for("login_page", msg="로그인이 필요합니다."))
         return None
 
     @app.context_processor
@@ -102,9 +102,9 @@ def create_app(db_path=None):
 
     # ---------- 계정: 가입·로그인·로그아웃 (VOCA-FR-041, 042) ----------
 
-    def landing(errors=None, mode="login", status=200, username="", message=""):
-        return render_template("landing.html", errors=errors or [], mode=mode, username=username,
-                               msg=message), status
+    def auth_page(template, errors=None, status=200, username="", message=""):
+        """로그인(login.html)·가입(register.html)은 서로 다른 페이지다."""
+        return render_template(template, errors=errors or [], username=username, msg=message), status
 
     def start_session(user_id):
         session.clear()                 # 이전 세션을 버리고 새로 시작한다(세션 고정 공격 방지)
@@ -113,11 +113,15 @@ def create_app(db_path=None):
 
     @app.get("/login")
     def login_page():
-        return landing()
+        if g.user is not None:          # 이미 로그인했으면 첫 화면(대시보드)으로
+            return redirect(url_for("home"))
+        return auth_page("login.html", message=request.args.get("msg", ""))
 
     @app.get("/register")
     def register_page():
-        return landing(mode="register")
+        if g.user is not None:
+            return redirect(url_for("home"))
+        return auth_page("register.html")
 
     @app.post("/login")
     def login():
@@ -125,7 +129,7 @@ def create_app(db_path=None):
         password = request.form.get("password", "")
         key = f"{request.remote_addr}|{name.lower()}"
         if throttle.is_blocked(key):
-            return landing(["로그인 시도가 너무 많습니다. 잠시 뒤에 다시 시도하세요."], status=429, username=name)
+            return auth_page("login.html", ["로그인 시도가 너무 많습니다. 잠시 뒤에 다시 시도하세요."], status=429, username=name)
         user = users.find_by_name(conn(), name)
         if user is None:
             auth.burn_time(password)    # 없는 아이디도 걸리는 시간이 비슷하게
@@ -134,7 +138,7 @@ def create_app(db_path=None):
             valid = auth.verify_password(password, user["password_hash"])
         if not valid:
             throttle.record_failure(key)
-            return landing(["아이디 또는 비밀번호가 올바르지 않습니다."], status=401, username=name)
+            return auth_page("login.html", ["아이디 또는 비밀번호가 올바르지 않습니다."], status=401, username=name)
         throttle.reset(key)
         start_session(user["id"])
         return redirect(url_for("home"))
@@ -146,10 +150,10 @@ def create_app(db_path=None):
         problems = [p for p in (auth.validate_username(name),
                                 auth.validate_password(password, request.form.get("password2", ""))) if p]
         if problems:
-            return landing(problems, mode="register", status=400, username=name)
+            return auth_page("register.html", problems, status=400, username=name)
         user_id, adopted = users.create_user(conn(), name, auth.hash_password(password))
         if user_id is None:
-            return landing(["이미 사용 중인 아이디입니다."], mode="register", status=400, username=name)
+            return auth_page("register.html", ["이미 사용 중인 아이디입니다."], status=400, username=name)
         start_session(user_id)
         message = "가입했습니다. 환영합니다!"
         if adopted:
@@ -166,7 +170,7 @@ def create_app(db_path=None):
     @app.route("/")
     def home():
         if g.user is None:      # 첫 화면은 로그인하지 않아도 200 으로 응답한다(서버 점검이 첫 화면을 확인한다)
-            return landing(message=request.args.get("msg", ""))
+            return render_template("landing.html", msg=request.args.get("msg", ""))
         per_day = to_int(request.args.get("per_day"), store.get_settings(conn(), uid())["per_day"], 1, MAX_PER_DAY)
         today = date.today()
         today_word = store.word_of_day(conn(), today)

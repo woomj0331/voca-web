@@ -96,27 +96,61 @@ class AccessControlTest(WebTestCase):
     def anonymous(self):
         return self.new_client()
 
-    def test_first_page_is_public_and_shows_forms(self):
+    def test_first_page_is_public_and_links_to_separate_pages(self):
+        """첫 화면(/)은 로그인 없이 200 이고, 로그인·가입 페이지로 가는 링크를 보여 준다."""
         client = self.anonymous()
         for path in ("/", "/login", "/register"):
             response = client.get(path)
             self.assertEqual(response.status_code, 200, path)
             html = response.get_data(as_text=True)
-            self.assertIn('action="/login"', html)
-            self.assertIn('action="/register"', html)
             self.assertNotIn("로그아웃", html)
             self.assertNotRegex(html, r"https?://")
             self.assertNotRegex(html, r"""(?:href|src|action)=[^"'\s]""")
+        home = client.get("/").get_data(as_text=True)
+        self.assertIn('href="/login"', home)
+        self.assertIn('href="/register"', home)
+        self.assertNotIn('<form method="post" action="/login"', home)             # 폼은 각 페이지에만 있다
         css = client.get("/static/style.css")
         self.assertEqual(css.status_code, 200)
         css.close()
 
-    def test_protected_pages_redirect_home(self):
+    def test_login_and_register_are_separate_pages(self):
+        client = self.anonymous()
+        login = client.get("/login").get_data(as_text=True)
+        register = client.get("/register").get_data(as_text=True)
+        self.assertIn('action="/login"', login)
+        self.assertNotIn('action="/register"', login)
+        self.assertIn('href="/register"', login)                                    # 서로 오가는 링크
+        self.assertIn('action="/register"', register)
+        self.assertNotIn('action="/login"', register)
+        self.assertIn('href="/login"', register)
+        self.assertIn('name="password2"', register)                                 # 비밀번호 확인은 가입 페이지에만
+        self.assertNotIn('name="password2"', login)
+
+    def test_errors_appear_on_their_own_page(self):
+        client = self.anonymous()
+        failed_login = client.post("/login", data={"username": "nobody_x", "password": "wrong-pass-1"})
+        self.assertEqual(failed_login.status_code, 401)
+        html = failed_login.get_data(as_text=True)
+        self.assertIn("올바르지 않습니다", html)
+        self.assertIn('action="/login"', html)
+        self.assertIn('value="nobody_x"', html)                                      # 아이디는 다시 채워 준다
+        self.assertNotIn("wrong-pass-1", html)                                      # 비밀번호는 절대 다시 보여 주지 않는다
+        failed_register = client.post("/register", data={"username": "ab", "password": "x", "password2": "y"})
+        self.assertEqual(failed_register.status_code, 400)
+        self.assertIn('action="/register"', failed_register.get_data(as_text=True))
+
+    def test_logged_in_user_is_sent_away_from_login_and_register(self):
+        for path in ("/login", "/register"):
+            response = self.client.get(path)
+            self.assertEqual((response.status_code, response.headers["Location"]), (302, "/"), path)
+
+    def test_protected_pages_redirect_to_login(self):
         client = self.anonymous()
         for path in ("/words", "/study", "/exam", "/settings", "/exam/1/1", "/exam/1/result"):
             response = client.get(path)
             self.assertEqual(response.status_code, 302, path)
-            self.assertTrue(response.headers["Location"].startswith("/?msg="), path)
+            self.assertTrue(response.headers["Location"].startswith("/login?msg="), path)   # 로그인 페이지로
         for path in ("/words/add", "/words/1/delete", "/study/next", "/settings", "/exam/start",
                      "/words/1/favorite", "/words/import"):
             self.assertEqual(client.post(path, data={}).status_code, 302, path)

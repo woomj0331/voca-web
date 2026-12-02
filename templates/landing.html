@@ -1,33 +1,31 @@
 {% extends "base.html" %}
-{% block title %}{{ '회원가입' if mode == 'register' else '로그인' }}{% endblock %}
+{% from "_icons.html" import icon %}
+{% block title %}시작하기{% endblock %}
 {% block body %}
-<div class="auth-wrap">
-  <section class="auth-hero">
-    <h1>영단어 암기장</h1>
-    <p class="hint">단어를 외우고, 퀴즈를 풀고, 레벨을 올리세요. 학습 기록은 계정마다 따로 쌓입니다.</p>
-  </section>
-
+<div class="welcome">
   {% if msg %}<p class="notice">{{ msg }}</p>{% endif %}
-  {% for error in errors %}<p class="notice error">{{ error }}</p>{% endfor %}
+  <h1>영어 단어,<br>차분하게 오래 가는 학습</h1>
+  <p class="lead">단어 카드로 외우고, 퀴즈로 확인하고, 하루 목표로 꾸준히 이어가세요. 학습 기록은 계정마다 따로 쌓입니다.</p>
+  <div class="cta">
+    <a class="button" href="/login">로그인</a>
+    <a class="button secondary" href="/register">회원가입</a>
+  </div>
 
-  <div class="auth-grid">
+  <div class="features">
     <section class="card">
-      <h2>로그인</h2>
-      <form method="post" action="/login">
-        <p><label>아이디<br><input name="username" value="{{ username if mode == 'login' else '' }}" autocomplete="username" required maxlength="20"></label></p>
-        <p><label>비밀번호<br><input type="password" name="password" autocomplete="current-password" required maxlength="128"></label></p>
-        <button type="submit">로그인</button>
-      </form>
+      <span class="feature-ic">{{ icon('study') }}</span>
+      <h2>암기 카드</h2>
+      <p>일차별로 단어를 보고 뜻을 떠올려요. 전날 단어와 자주 틀린 단어가 함께 섞입니다.</p>
     </section>
-
     <section class="card">
-      <h2>회원가입</h2>
-      <form method="post" action="/register">
-        <p><label>아이디 <span class="hint">(3~20자, 한글·영문·숫자·_)</span><br><input name="username" value="{{ username if mode == 'register' else '' }}" autocomplete="username" required maxlength="20"></label></p>
-        <p><label>비밀번호 <span class="hint">(8자 이상)</span><br><input type="password" name="password" autocomplete="new-password" required minlength="8" maxlength="128"></label></p>
-        <p><label>비밀번호 확인<br><input type="password" name="password2" autocomplete="new-password" required minlength="8" maxlength="128"></label></p>
-        <button type="submit" class="secondary-btn">가입하고 시작하기</button>
-      </form>
+      <span class="feature-ic">{{ icon('quiz') }}</span>
+      <h2>퀴즈</h2>
+      <p>단답형, 4지선다, OX로 확인하고 틀린 문항과 정답을 바로 살펴봐요.</p>
+    </section>
+    <section class="card">
+      <span class="feature-ic">{{ icon('home') }}</span>
+      <h2>학습 기록</h2>
+      <p>오늘 목표, 연속 학습일, 정답률을 한눈에 보고 레벨을 올려요.</p>
     </section>
   </div>
 </div>
