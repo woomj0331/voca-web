@@ -17,7 +17,7 @@ os.environ.setdefault("DB_PATH", os.path.join(tempfile.gettempdir(), "voca_impor
 import db
 import progress
 import store
-from test_web import WebTestCase
+from test_web import SAMPLE_CSV, WebTestCase
 
 
 class ProgressLogicTest(unittest.TestCase):
@@ -242,6 +242,39 @@ class DashboardTest(WebTestCase):
                                 store.word_of_day(conn, date(2026, 12, 3)).id)   # 다음 날은 다른 단어
         finally:
             conn.close()
+
+
+class ExtraWordsFileTest(WebTestCase):
+    """samples/extra_words_100.csv: 추가 단어 100개가 깨지지 않고, 기존 샘플과 겹치지 않는다."""
+
+    EXTRA_CSV = os.path.join(os.path.dirname(__file__), "..", "samples", "extra_words_100.csv")
+
+    @staticmethod
+    def read_rows(path):
+        import csv
+        with open(path, encoding="utf-8-sig", newline="") as handle:
+            return list(csv.reader(handle))[1:]
+
+    def test_100_unique_words_that_do_not_overlap_the_sample(self):
+        extra, sample = self.read_rows(self.EXTRA_CSV), self.read_rows(SAMPLE_CSV)
+        self.assertEqual(len(extra), 100)
+        self.assertTrue(all(len(row) == 2 and row[0].strip() and row[1].strip() for row in extra))
+        for column in (0, 1):                                    # 영단어, 뜻 모두
+            values = [row[column].lower() for row in extra]
+            self.assertEqual(len(set(values)), 100)
+            self.assertFalse(set(values) & {row[column].lower() for row in sample})
+
+    def test_both_files_import_without_duplicates_and_exams_still_work(self):
+        self.load_sample()                                       # 31개
+        with open(self.EXTRA_CSV, "rb") as handle:
+            response = self.client.post("/words/import", data={"csv_file": (handle, "extra.csv")},
+                                        content_type="multipart/form-data", follow_redirects=True)
+        self.assertIn("100개 등록, 중복 0개 건너뜀, 형식 오류 0개 건너뜀", response.get_data(as_text=True))
+        self.assertEqual(self.rows("SELECT COUNT(*) FROM words")[0][0], 131)
+        # 뜻이 모두 달라야 4지선다·한→영 문제가 모호하지 않다
+        self.assertEqual(self.rows("SELECT COUNT(DISTINCT meaning) FROM words")[0][0], 131)
+        self.assertEqual(self.client.get("/study?day=1&per_day=10").status_code, 200)
+        self.assertEqual(self.start().status_code, 302)
 
 
 if __name__ == "__main__":
