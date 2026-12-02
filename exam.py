@@ -38,6 +38,8 @@ class Word:
     id: int
     term: str
     meaning: str
+    pronunciation: str = ""   # 발음기호(선택). 없으면 빈 문자열
+    example: str = ""         # 예문(선택). 없으면 빈 문자열
 
 
 @dataclass

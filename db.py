@@ -18,6 +18,12 @@ CREATE TABLE IF NOT EXISTS words (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     term TEXT NOT NULL COLLATE NOCASE UNIQUE,
     meaning TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    pronunciation TEXT NOT NULL DEFAULT '',
+    example TEXT NOT NULL DEFAULT ''
+);
+CREATE TABLE IF NOT EXISTS favorites (
+    word_id INTEGER PRIMARY KEY REFERENCES words(id) ON DELETE CASCADE,
     created_at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS study_log (
@@ -79,6 +85,19 @@ def init_db(path=None):
     conn = connect(target)
     try:
         conn.executescript(SCHEMA)
+        migrate(conn)
         conn.commit()
     finally:
         conn.close()
+
+
+def migrate(conn):
+    """이미 있는 DB(발음기호·예문 칸이 없던 예전 버전)에 새 칸을 더한다.
+
+    CREATE TABLE IF NOT EXISTS 는 기존 테이블을 바꾸지 않으므로, 칸이 없으면 ALTER 로 추가한다.
+    기존 단어와 이력은 그대로 남는다. 서버의 /data/voca.db 가 이미 있어도 안전하다.
+    """
+    columns = {row["name"] for row in conn.execute("PRAGMA table_info(words)")}
+    for name in ("pronunciation", "example"):
+        if name not in columns:
+            conn.execute(f"ALTER TABLE words ADD COLUMN {name} TEXT NOT NULL DEFAULT ''")

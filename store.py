@@ -12,8 +12,9 @@ import csv
 import io
 import json
 import sqlite3
-from datetime import datetime
+from datetime import date, datetime, timedelta
 
+import progress
 import settings
 from exam import Stat, Word
 
@@ -35,28 +36,30 @@ def parse_time(text):
 
 # ---------- 단어 (VOCA-FR-001~004) ----------
 
-def _insert_word(conn, term, meaning):
-    """커밋하지 않고 한 줄 넣는다. 영단어가 이미 있으면 False."""
+def _insert_word(conn, term, meaning, pronunciation="", example=""):
+    """커밋하지 않고 한 줄 넣는다. 영단어가 이미 있으면 False. 발음기호·예문은 선택."""
     try:
-        conn.execute("INSERT INTO words (term, meaning, created_at) VALUES (?, ?, ?)",
-                     (term, meaning, now_text()))
+        conn.execute(
+            "INSERT INTO words (term, meaning, created_at, pronunciation, example) VALUES (?, ?, ?, ?, ?)",
+            (term, meaning, now_text(), pronunciation, example))
         return True
     except sqlite3.IntegrityError:
         return False
 
 
-def add_word(conn, term, meaning):
+def add_word(conn, term, meaning, pronunciation="", example=""):
     """단어를 등록한다. 영단어가 이미 있으면(대소문자 무시) 등록하지 않고 False."""
-    added = _insert_word(conn, term, meaning)
+    added = _insert_word(conn, term, meaning, pronunciation, example)
     conn.commit()
     return added
 
 
-def update_word(conn, word_id, term, meaning):
+def update_word(conn, word_id, term, meaning, pronunciation="", example=""):
     """수정한다. 결과: 'ok', 'duplicate'(다른 단어와 영단어가 겹침), 'missing'."""
     try:
-        cursor = conn.execute("UPDATE words SET term = ?, meaning = ? WHERE id = ?",
-                              (term, meaning, word_id))
+        cursor = conn.execute(
+            "UPDATE words SET term = ?, meaning = ?, pronunciation = ?, example = ? WHERE id = ?",
+            (term, meaning, pronunciation, example, word_id))
         conn.commit()
     except sqlite3.IntegrityError:
         return "duplicate"
@@ -72,27 +75,81 @@ def count_words(conn):
     return conn.execute("SELECT COUNT(*) FROM words").fetchone()[0]
 
 
-def search_words(conn, query, page):
-    """영단어 또는 뜻에 query 가 들어간 단어를 PAGE_SIZE 개씩 돌려준다. (행 목록, 전체 개수)."""
+def search_words(conn, query, page, only_favorites=False):
+    """영단어 또는 뜻에 query 가 들어간 단어를 PAGE_SIZE 개씩 돌려준다. (행 목록, 전체 개수).
+
+    각 행에는 is_fav(즐겨찾기 여부 0/1)가 들어 있다. only_favorites 면 즐겨찾기만 찾는다.
+    """
     like = "%" + query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
-    where = "WHERE term LIKE ? ESCAPE '\\' OR meaning LIKE ? ESCAPE '\\'"
-    total = conn.execute(f"SELECT COUNT(*) FROM words {where}", (like, like)).fetchone()[0]
+    where = "WHERE (w.term LIKE ? ESCAPE '\\' OR w.meaning LIKE ? ESCAPE '\\')"
+    if only_favorites:
+        where += " AND f.word_id IS NOT NULL"
+    source = "FROM words w LEFT JOIN favorites f ON f.word_id = w.id"
+    total = conn.execute(f"SELECT COUNT(*) {source} {where}", (like, like)).fetchone()[0]
     rows = conn.execute(
-        f"SELECT id, term, meaning FROM words {where} ORDER BY id LIMIT ? OFFSET ?",
+        f"""SELECT w.id, w.term, w.meaning, w.pronunciation, w.example,
+                   f.word_id IS NOT NULL AS is_fav
+            {source} {where} ORDER BY w.id LIMIT ? OFFSET ?""",
         (like, like, PAGE_SIZE, (max(page, 1) - 1) * PAGE_SIZE)).fetchall()
     return rows, total
 
 
 def all_words(conn):
     """등록 순서대로 전체 단어를 Word 로 돌려준다."""
-    rows = conn.execute("SELECT id, term, meaning FROM words ORDER BY id").fetchall()
-    return [Word(row["id"], row["term"], row["meaning"]) for row in rows]
+    rows = conn.execute(
+        "SELECT id, term, meaning, pronunciation, example FROM words ORDER BY id").fetchall()
+    return [Word(row["id"], row["term"], row["meaning"], row["pronunciation"], row["example"])
+            for row in rows]
+
+
+def get_word(conn, word_id):
+    """단어 한 개를 Word 로 돌려준다. 없으면 None."""
+    row = conn.execute(
+        "SELECT id, term, meaning, pronunciation, example FROM words WHERE id = ?", (word_id,)).fetchone()
+    if row is None:
+        return None
+    return Word(row["id"], row["term"], row["meaning"], row["pronunciation"], row["example"])
+
+
+def word_of_day(conn, today):
+    """오늘의 영어단어. 날짜로 정하므로 같은 날에는 언제 열어도 같은 단어다. 단어가 없으면 None."""
+    words = all_words(conn)
+    if not words:
+        return None
+    return words[today.toordinal() % len(words)]
+
+
+# ---------- 즐겨찾기 ----------
+
+def toggle_favorite(conn, word_id):
+    """즐겨찾기를 켜거나 끈다. 결과: True(켜짐), False(꺼짐), None(없는 단어)."""
+    if get_word(conn, word_id) is None:
+        return None
+    removed = conn.execute("DELETE FROM favorites WHERE word_id = ?", (word_id,)).rowcount
+    if not removed:
+        conn.execute("INSERT INTO favorites (word_id, created_at) VALUES (?, ?)", (word_id, now_text()))
+    conn.commit()
+    return not removed
+
+
+def favorite_ids(conn):
+    """즐겨찾기한 단어 번호의 집합."""
+    return {row["word_id"] for row in conn.execute("SELECT word_id FROM favorites")}
+
+
+def list_favorites(conn):
+    """즐겨찾기 단어를 담은 순서대로 Word 목록으로 돌려준다."""
+    rows = conn.execute(
+        """SELECT w.id, w.term, w.meaning, w.pronunciation, w.example
+           FROM favorites f JOIN words w ON w.id = f.word_id ORDER BY f.created_at, w.id""").fetchall()
+    return [Word(r["id"], r["term"], r["meaning"], r["pronunciation"], r["example"]) for r in rows]
 
 
 def import_csv(conn, raw_bytes):
-    """CSV(영단어,뜻)를 일괄 등록한다. 반환: (등록, 중복으로 건너뜀, 형식 오류로 건너뜀).
+    """CSV(영단어,뜻[,발음기호,예문])를 일괄 등록한다. 반환: (등록, 중복으로 건너뜀, 형식 오류로 건너뜀).
 
-    중복 정책: 영단어가 이미 있으면(대소문자 무시) 기존 뜻을 유지하고 건너뛴다.
+    3열 발음기호, 4열 예문은 선택이다. 없으면 빈 칸으로 두고 지어내지 않는다.
+    중복 정책: 영단어가 이미 있으면(대소문자 무시) 기존 단어를 그대로 두고 건너뛴다.
     파일은 디스크에 저장하지 않고 메모리에서 처리한다.
     """
     text = raw_bytes.decode(CSV_ENCODING)
@@ -103,7 +160,9 @@ def import_csv(conn, raw_bytes):
     for row in rows:
         if len(row) < 2 or not row[0].strip() or not row[1].strip():
             invalid += 1
-        elif _insert_word(conn, row[0].strip(), row[1].strip()):
+        elif _insert_word(conn, row[0].strip(), row[1].strip(),
+                          row[2].strip() if len(row) > 2 else "",
+                          row[3].strip() if len(row) > 3 else ""):
             added += 1
         else:
             duplicated += 1
@@ -240,3 +299,73 @@ def top_wrong_words(conn, limit):
     return [{"term": row["term"], "meaning": row["meaning"], "attempts": row["attempts"],
              "wrong": row["wrong"], "rate": round(100 * row["wrong"] / row["attempts"])}
             for row in rows]
+
+
+# ---------- 대시보드: XP·레벨·연속 학습·오늘 현황 (확장 EXT-01~03) ----------
+
+def activity_counts(conn):
+    """누적 (암기 카드 수, 시험 정답 수, 시험 오답 수)."""
+    study = conn.execute("SELECT COUNT(*) FROM study_log").fetchone()[0]
+    row = conn.execute(
+        """SELECT COALESCE(SUM(correct), 0) AS right_count, COALESCE(SUM(1 - correct), 0) AS wrong_count
+           FROM exam_items WHERE correct IS NOT NULL""").fetchone()
+    return study, row["right_count"], row["wrong_count"]
+
+
+def activity_dates(conn):
+    """암기하거나 시험 문제를 푼 날짜의 집합(date)."""
+    rows = conn.execute(
+        """SELECT substr(studied_at, 1, 10) AS day FROM study_log
+           UNION SELECT substr(answered_at, 1, 10) FROM exam_items WHERE answered_at IS NOT NULL""")
+    days = set()
+    for row in rows:
+        try:
+            days.add(date.fromisoformat(row["day"]))
+        except (TypeError, ValueError):
+            continue
+    return days
+
+
+def daily_activity(conn, today, days):
+    """오늘까지 최근 days 일의 하루별 활동(오래된 날부터). 그래프용.
+
+    studied = 암기한 카드 수, answered = 푼 시험 문항 수, right = 맞힌 수. 기록 없는 날도 0으로 채운다.
+    """
+    start = today - timedelta(days=days - 1)
+    study = {row["day"]: row["n"] for row in conn.execute(
+        "SELECT substr(studied_at, 1, 10) AS day, COUNT(*) AS n FROM study_log GROUP BY day")}
+    exam = {row["day"]: (row["n"], row["right_count"]) for row in conn.execute(
+        """SELECT substr(answered_at, 1, 10) AS day, COUNT(*) AS n, SUM(correct) AS right_count
+           FROM exam_items WHERE correct IS NOT NULL GROUP BY day""")}
+    result = []
+    for offset in range(days):
+        day = start + timedelta(days=offset)
+        key = day.isoformat()
+        answered, right = exam.get(key, (0, 0))
+        result.append({"date": key, "label": f"{day.month}/{day.day}", "studied": study.get(key, 0),
+                       "answered": answered, "right": right, "total": study.get(key, 0) + answered})
+    return result
+
+
+def dashboard(conn, today, days=7):
+    """대시보드 화면과 /api/dashboard 가 함께 쓰는 값 묶음. 모두 DB 이력으로 계산한다."""
+    per_day = get_settings(conn)["per_day"]
+    study, right, wrong = activity_counts(conn)
+    xp = progress.total_xp(study, right, wrong)
+    level, into_level, per_level = progress.level_of(xp)
+    graph = daily_activity(conn, today, days)
+    done_today = graph[-1]["total"]
+    summary = progress_summary(conn, per_day)
+    answered = right + wrong
+    return {
+        "xp": xp, "level": level, "level_xp": into_level, "level_size": per_level,
+        "level_percent": progress.percent(into_level, per_level),
+        "streak_days": progress.streak_days(activity_dates(conn), today),
+        "today": {"done": done_today, "goal": per_day, "percent": progress.percent(done_today, per_day),
+                  "goal_reached": done_today >= per_day},
+        "accuracy": progress.percent(right, answered), "answered": answered,
+        "studied_words": summary["studied"], "total_words": summary["total"],
+        "studied_percent": progress.percent(summary["studied"], summary["total"]),
+        "current_day": summary["current_day"], "total_days": summary["total_days"],
+        "favorites": len(favorite_ids(conn)), "week": graph,
+    }
