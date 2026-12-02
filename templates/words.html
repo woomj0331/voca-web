@@ -2,7 +2,7 @@
 {% from "_fav.html" import fav_button with context %}
 {% block title %}단어{% endblock %}
 {% block body %}
-<h1>단어 관리</h1>
+<header class="page-head"><div><h1>단어 관리</h1><p class="sub">단어를 등록하고, 찾고, 즐겨찾기로 모아 보세요.</p></div></header>
 {% if msg %}<p class="notice">{{ msg }}</p>{% endif %}
 
 <section class="card">

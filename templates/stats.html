@@ -1,91 +1,101 @@
 {% extends "base.html" %}
 {% from "_fav.html" import fav_button with context %}
 {% block title %}대시보드{% endblock %}
-{% block shell_class %}with-aside{% endblock %}
-
-{% block aside %}
-<section class="card">
-  <h2>레벨 · 경험치</h2>
-  <p class="level-line"><span class="level-badge">Lv. <b data-bind="level">{{ dash.level }}</b></span>
-    <span class="hint"><span data-bind="xp">{{ dash.xp }}</span> XP</span></p>
-  <div class="bar"><span data-width="level_percent" style="width: {{ dash.level_percent }}%"></span></div>
-  <p class="hint">다음 레벨까지 <span data-bind="level_left">{{ dash.level_size - dash.level_xp }}</span> XP</p>
-  <div class="stat-grid">
-    <div class="stat"><b>🔥 <span data-bind="streak_days">{{ dash.streak_days }}</span>일</b><span>연속 학습</span></div>
-    <div class="stat"><b>★ <span data-bind="favorites">{{ dash.favorites }}</span></b><span>즐겨찾기</span></div>
-  </div>
-</section>
-<section class="card">
-  <h2>오늘 목표</h2>
-  <div class="ring" data-ring="today.percent" style="--p: {{ dash.today.percent }}">
-    <b><span data-bind="today.percent">{{ dash.today.percent }}</span>%</b>
-    <small><span data-bind="today.done">{{ dash.today.done }}</span> / {{ dash.today.goal }}</small>
-  </div>
-  <p class="hint center">{% if dash.today.goal_reached %}오늘 목표를 달성했어요!{% else %}암기 카드와 시험 문항을 합쳐 셉니다.{% endif %}</p>
-</section>
-<section class="card">
-  <h2>시험 정답률</h2>
-  <div class="ring ring-blue" data-ring="accuracy" style="--p: {{ dash.accuracy }}">
-    <b><span data-bind="accuracy">{{ dash.accuracy }}</span>%</b><small>{{ dash.answered }}문항 기준</small>
-  </div>
-</section>
-<section class="card">
-  <h2>암기 진도율</h2>
-  <div class="ring ring-purple" data-ring="studied_percent" style="--p: {{ dash.studied_percent }}">
-    <b><span data-bind="studied_percent">{{ dash.studied_percent }}</span>%</b><small>{{ progress.studied }} / {{ progress.total }}</small>
-  </div>
-  <div class="stat-grid">
-    <div class="stat"><b>{{ progress.current_day }}</b><span>현재 일차</span></div>
-    <div class="stat"><b>{{ progress.total_days }}</b><span>전체 일차</span></div>
-  </div>
-</section>
-{% endblock %}
-
 {% block body %}
-<h1>학습 진척 통계</h1>
+<header class="page-head">
+  <div>
+    <h1>학습 진척 통계</h1>
+    <p class="sub">{{ current_user.username }}님, 오늘도 한 단어씩 꾸준히 해요.</p>
+  </div>
+  <a class="button" href="/study">학습 이어하기</a>
+</header>
 {% if msg %}<p class="notice">{{ msg }}</p>{% endif %}
 
-<section class="card word-of-day">
-  <h2>오늘의 영어단어</h2>
-  {% if today_word %}
-  <div class="fav-top">{{ fav_button(today_word.id, today_word.id in favs) }}</div>
-  <p class="big">{{ today_word.term }}</p>
-  {% if today_word.pronunciation %}<p class="phon">{{ today_word.pronunciation }}</p>{% endif %}
-  <p class="big meaning">{{ today_word.meaning }}</p>
-  {% if today_word.example %}<p class="example">{{ today_word.example }}</p>{% endif %}
-  <p><a class="button" href="/study">학습 시작</a> <a class="button secondary" href="/exam">퀴즈 풀기</a></p>
-  {% else %}
-  <p class="empty">아직 단어가 없습니다. <a href="/words">단어 등록하기</a></p>
-  {% endif %}
-</section>
-
-<section class="card">
-  <h2>최근 7일 학습량</h2>
-  {% set peak = dash.week|map(attribute='total')|max %}
-  <div class="week">
-    {% for d in dash.week %}
-    <div class="week-col" title="{{ d.date }} · 암기 {{ d.studied }}장, 시험 {{ d.answered }}문항({{ d.right }}개 정답)">
-      <span class="week-num">{{ d.total }}</span>
-      <div class="week-bar"><span style="height: {{ (100 * d.total / peak)|round|int if peak else 0 }}%"></span></div>
-      <span class="week-day">{{ d.label }}</span>
+<div class="grid grid-hero">
+  <section class="card word-of-day">
+    <h2 class="eyebrow">오늘의 영어단어</h2>
+    {% if today_word %}
+    <div class="fav-top">{{ fav_button(today_word.id, today_word.id in favs) }}</div>
+    <span class="word">{{ today_word.term }}</span>
+    {% if today_word.pronunciation %}<span class="phon">{{ today_word.pronunciation }}</span>{% endif %}
+    <p class="meaning">{{ today_word.meaning }}</p>
+    {% if today_word.example %}<p class="example">{{ today_word.example }}</p>{% endif %}
+    <div class="actions">
+      <a class="button" href="/study">학습 시작</a>
+      <a class="button secondary" href="/exam">퀴즈 풀기</a>
     </div>
-    {% endfor %}
-  </div>
-  <p class="hint">하루 학습량 = 암기 카드 수 + 푼 시험 문항 수</p>
-</section>
+    {% else %}
+    <p class="empty">아직 단어가 없습니다. <a href="/words">단어 등록하기</a></p>
+    {% endif %}
+  </section>
 
-<section class="card">
-  <h2>진도 현황</h2>
-  <p class="big">{{ progress.current_day }}일차 <span class="hint">/ 전체 {{ progress.total_days }}일차 (하루 {{ per_day }}개 기준)</span></p>
-  <p>암기한 단어 {{ progress.studied }} / {{ progress.total }}개</p>
-  <div class="bar"><span style="width: {{ (100 * progress.studied / progress.total)|round|int if progress.total else 0 }}%"></span></div>
-  {% if progress.total == 0 %}<p class="empty">아직 단어가 없습니다. <a href="/words">단어 등록하기</a></p>{% endif %}
-</section>
+  <section class="card goal-card">
+    <h2 class="eyebrow">오늘 목표</h2>
+    <p class="stat-value"><span data-bind="today.done">{{ dash.today.done }}</span><small> / {{ dash.today.goal }}</small></p>
+    <div class="bar"><span data-width="today.percent" style="width: {{ dash.today.percent }}%"></span></div>
+    <p class="stat-sub">
+      {% if dash.today.goal_reached %}오늘 목표를 달성했어요!{% else %}암기 카드와 시험 문항을 합쳐 셉니다.{% endif %}
+      <span data-bind="today.percent">{{ dash.today.percent }}</span>%
+    </p>
+  </section>
+</div>
+
+<div class="grid grid-stats">
+  <section class="card">
+    <h2 class="eyebrow">누적 암기 단어</h2>
+    <p class="stat-value"><span data-bind="studied_words">{{ dash.studied_words }}</span><small> 개</small></p>
+    <div class="bar"><span data-width="studied_percent" style="width: {{ dash.studied_percent }}%"></span></div>
+    <p class="stat-sub">전체 {{ dash.total_words }}개 중 <span data-bind="studied_percent">{{ dash.studied_percent }}</span>%</p>
+  </section>
+  <section class="card">
+    <h2 class="eyebrow">시험 정답률</h2>
+    <p class="stat-value"><span data-bind="accuracy">{{ dash.accuracy }}</span><small> %</small></p>
+    <div class="bar"><span data-width="accuracy" style="width: {{ dash.accuracy }}%"></span></div>
+    <p class="stat-sub">{{ dash.answered }}문항 기준</p>
+  </section>
+  <section class="card">
+    <h2 class="eyebrow">연속 학습</h2>
+    <p class="stat-value"><span data-bind="streak_days">{{ dash.streak_days }}</span><small> 일</small></p>
+    <p class="stat-sub">즐겨찾기 <span data-bind="favorites">{{ dash.favorites }}</span>개</p>
+  </section>
+  <section class="card">
+    <h2 class="eyebrow">레벨</h2>
+    <p class="stat-value">Lv. <span data-bind="level">{{ dash.level }}</span></p>
+    <div class="bar"><span data-width="level_percent" style="width: {{ dash.level_percent }}%"></span></div>
+    <p class="stat-sub"><span data-bind="xp">{{ dash.xp }}</span> XP · 다음 레벨까지 <span data-bind="level_left">{{ dash.level_size - dash.level_xp }}</span> XP</p>
+  </section>
+</div>
+
+<div class="grid grid-2">
+  <section class="card">
+    <h2>최근 7일 학습량</h2>
+    {% set peak = dash.week|map(attribute='total')|max %}
+    <div class="week">
+      {% for d in dash.week %}
+      <div class="week-col{% if loop.last %} is-today{% endif %}" title="{{ d.date }} · 암기 {{ d.studied }}장, 시험 {{ d.answered }}문항({{ d.right }}개 정답)">
+        <span class="week-num">{{ d.total }}</span>
+        <div class="week-bar"><span style="height: {{ (100 * d.total / peak)|round|int if peak else 0 }}%"></span></div>
+        <span class="week-day">{{ d.label }}</span>
+      </div>
+      {% endfor %}
+    </div>
+    <p class="hint">하루 학습량 = 암기 카드 수 + 푼 시험 문항 수</p>
+  </section>
+
+  <section class="card">
+    <h2>진도 현황</h2>
+    <p class="stat-value">{{ progress.current_day }}<small>일차 / 전체 {{ progress.total_days }}일차</small></p>
+    <p class="stat-sub">하루 {{ per_day }}개 기준</p>
+    <p>암기한 단어 {{ progress.studied }} / {{ progress.total }}개</p>
+    <div class="bar"><span style="width: {{ (100 * progress.studied / progress.total)|round|int if progress.total else 0 }}%"></span></div>
+    {% if progress.total == 0 %}<p class="empty">아직 단어가 없습니다. <a href="/words">단어 등록하기</a></p>{% endif %}
+  </section>
+</div>
 
 <section class="card">
   <h2>시험 성적 추이 — 회차별</h2>
   {% if by_exam %}
-  <table>
+  <table class="nowrap">
     <thead><tr><th>회차</th><th>날짜</th><th>정답</th><th>정답률</th></tr></thead>
     <tbody>
     {% for r in by_exam %}
@@ -100,7 +110,7 @@
 <section class="card">
   <h2>시험 성적 추이 — 날짜별</h2>
   {% if by_date %}
-  <table>
+  <table class="nowrap">
     <thead><tr><th>날짜</th><th>정답</th><th>정답률</th></tr></thead>
     <tbody>
     {% for r in by_date %}
@@ -115,7 +125,7 @@
 <section class="card">
   <h2>자주 틀리는 단어 TOP {{ top_wrong|length if top_wrong else 10 }}</h2>
   {% if top_wrong %}
-  <table>
+  <table class="nowrap">
     <thead><tr><th>영단어</th><th>뜻</th><th>틀린 횟수</th><th>오답률</th></tr></thead>
     <tbody>
     {% for r in top_wrong %}

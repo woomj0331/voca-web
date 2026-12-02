@@ -1,10 +1,10 @@
 {% extends "base.html" %}
 {% block title %}시험 {{ seq }}번{% endblock %}
 {% block body %}
-<h1>시험 {{ seq }} / {{ exam.question_count }}</h1>
+<header class="page-head"><div><h1>시험 {{ seq }} / {{ exam.question_count }}</h1></div></header>
 <div class="bar exam-progress"><span style="width: {{ (100 * (seq - 1) / exam.question_count)|round|int }}%"></span></div>
 <section class="card">
-  <p class="hint">{{ TYPE_LABELS[item.qtype] }} · {{ DIRECTION_LABELS[item.direction] }}</p>
+  <p class="q-meta"><span class="tag">{{ TYPE_LABELS[item.qtype] }}</span><span class="tag">{{ DIRECTION_LABELS[item.direction] }}</span></p>
   <p class="big">{{ item.prompt }}</p>
   <form method="post" action="/exam/{{ exam.id }}/{{ seq }}">
     {% if item.qtype == 'short' %}

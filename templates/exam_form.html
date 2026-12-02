@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}시험{% endblock %}
 {% block body %}
-<h1>시험</h1>
+<header class="page-head"><div><h1>시험</h1><p class="sub">문제 수와 방식을 고르고 실력을 확인해 보세요.</p></div></header>
 {% if msg %}<p class="notice">{{ msg }}</p>{% endif %}
 <section class="card">
   <p class="hint">등록된 단어 {{ total }}개. 본 적 없는 단어, 오래된 단어, 자주 틀린 단어가 더 많이 나옵니다.</p>

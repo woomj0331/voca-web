@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% block title %}시험 결과{% endblock %}
 {% block body %}
-<h1>시험 결과</h1>
-<section class="card">
-  <div class="ring{{ ' ring-gold' if rate == 100 }}" style="--p: {{ rate }}"><b>{{ rate }}점</b><small>{{ right }} / {{ total }}</small></div>
+<header class="page-head"><div><h1>시험 결과</h1></div></header>
+<section class="card score-card">
+  <p class="score">{{ rate }}<small>점</small></p>
   <p class="big center">{{ right }} / {{ total }} 정답 ({{ rate }}점)</p>
   <div class="bar"><span style="width: {{ rate }}%"></span></div>
 </section>

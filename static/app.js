@@ -75,7 +75,7 @@
     var started = null;
     function step(now) {
       if (started === null) { started = now; }
-      var t = Math.min((now - started) / 900, 1);
+      var t = Math.min((now - started) / 700, 1);
       var eased = 1 - Math.pow(1 - t, 3);
       node.textContent = String(Math.round(target * eased));
       if (t < 1) { window.requestAnimationFrame(step); } else { node.textContent = String(target); }

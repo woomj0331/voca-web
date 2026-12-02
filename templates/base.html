@@ -3,47 +3,50 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#05060d">
+  <meta name="theme-color" content="#f6f3ee">
   <title>{% block title %}단어장{% endblock %} · 영단어 암기장</title>
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-  <canvas id="fx-bg" aria-hidden="true"></canvas>
-  <div id="boot" aria-hidden="true">
-    <div class="boot-ring"></div>
-    <p class="boot-text">VOCA<span>·</span>WEB</p>
-  </div>
-
+  {% from "_icons.html" import icon %}
   {% set path = request.path %}
-  <div class="shell {% block shell_class %}{% endblock %}{% if not current_user %} anon{% endif %}">
+
+  {# 상단 바: 로그인 전에는 항상, 로그인 후에는 모바일에서만 보인다 #}
+  <header class="topbar{% if current_user %} topbar-app{% endif %}">
+    <a class="brand" href="/"><span class="brand-mark">V</span><span class="brand-text">영단어 암기장</span></a>
+    {% if current_user %}
+    <a class="avatar" href="/settings" title="설정 · 계정">{{ current_user.username[0]|upper }}</a>
+    {% else %}
+    <nav class="top-auth">
+      <a href="/login" class="top-link">로그인</a>
+      <a href="/register" class="button button-sm">회원가입</a>
+    </nav>
+    {% endif %}
+  </header>
+
+  <div class="shell{% if not current_user %} anon{% endif %}">
+    {% if current_user %}
     <aside class="sidebar">
-      <a class="brand" href="/"><span class="brand-mark"></span><span class="brand-text">영단어 암기장</span></a>
-      {% if current_user %}
-      <nav class="nav">
-        <a href="/" class="{{ 'active' if path == '/' }}"><i class="ico ico-home"></i><span>대시보드</span></a>
-        <a href="/study" class="{{ 'active' if path.startswith('/study') }}"><i class="ico ico-study"></i><span>학습</span></a>
-        <a href="/exam" class="{{ 'active' if path.startswith('/exam') }}"><i class="ico ico-quiz"></i><span>퀴즈</span></a>
-        <a href="/words" class="{{ 'active' if path.startswith('/words') }}"><i class="ico ico-words"></i><span>단어장</span></a>
-        <a href="/settings" class="{{ 'active' if path.startswith('/settings') }}"><i class="ico ico-set"></i><span>설정</span></a>
+      <a class="brand" href="/"><span class="brand-mark">V</span><span class="brand-text">영단어 암기장</span></a>
+      <nav class="nav" aria-label="주 메뉴">
+        <a href="/" class="{{ 'active' if path == '/' }}">{{ icon('home') }}<span>대시보드</span></a>
+        <a href="/study" class="{{ 'active' if path.startswith('/study') }}">{{ icon('study') }}<span>학습</span></a>
+        <a href="/exam" class="{{ 'active' if path.startswith('/exam') }}">{{ icon('quiz') }}<span>퀴즈</span></a>
+        <a href="/words" class="{{ 'active' if path.startswith('/words') }}">{{ icon('words') }}<span>단어장</span></a>
+        <a href="/settings" class="{{ 'active' if path.startswith('/settings') }}">{{ icon('settings') }}<span>설정</span></a>
       </nav>
       <div class="user-box">
-        <p class="user-name"><i class="user-dot"></i>{{ current_user.username }}</p>
-        <form method="post" action="/logout"><button type="submit" class="logout-btn">로그아웃</button></form>
+        <span class="avatar">{{ current_user.username[0]|upper }}</span>
+        <p class="user-name">{{ current_user.username }}</p>
+        <form method="post" action="/logout"><button type="submit" class="icon-btn" title="로그아웃" aria-label="로그아웃">{{ icon('logout') }}</button></form>
       </div>
-      {% else %}
-      <p class="side-foot">Level up your vocabulary</p>
-      {% endif %}
     </aside>
+    {% endif %}
 
     <main class="page" id="page">
       {% block body %}{% endblock %}
     </main>
-
-    <aside class="panel">
-      {% block aside %}{% endblock %}
-    </aside>
   </div>
-  <script src="/static/fx.js"></script>
   <script src="/static/app.js"></script>
 </body>
 </html>
