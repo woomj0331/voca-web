@@ -75,7 +75,10 @@ def create_app(db_path=None):
             opened.close()
 
     app.jinja_env.globals.update(TYPE_LABELS=TYPE_LABELS, DIRECTION_LABELS=DIRECTION_LABELS,
-                                 TAG_LABELS=TAG_LABELS)
+                                 TAG_LABELS=TAG_LABELS,
+                                 MIN_PASSWORD=auth.MIN_PASSWORD_LENGTH,        # 로그인·가입 안내에 쓰는 규칙값
+                                 AUTH_MAX_FAILURES=auth.MAX_FAILURES,
+                                 AUTH_BLOCK_MINUTES=auth.BLOCK_SECONDS // 60)
 
     def uid():
         """지금 로그인한 계정의 번호."""

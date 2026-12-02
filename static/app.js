@@ -105,6 +105,19 @@
     }
   });
 
+  // ── 비밀번호 보기/숨기기: 버튼은 JS 가 있을 때만 나타난다(없어도 폼은 그대로 동작한다).
+  document.querySelectorAll(".pw-toggle").forEach(function (button) {
+    button.hidden = false;
+    button.addEventListener("click", function () {
+      var input = button.parentNode.querySelector("input");
+      var showing = input.type === "password";
+      input.type = showing ? "text" : "password";
+      button.textContent = showing ? "숨기기" : "보기";
+      button.setAttribute("aria-label", showing ? "비밀번호 숨기기" : "비밀번호 보기");
+      input.focus();
+    });
+  });
+
   // 뒤로 가기 등으로 캐시된 화면이 다시 보일 때도 최신 값으로 맞춘다.
   window.addEventListener("pageshow", function (event) {
     if (event.persisted) { refreshDashboard(); }

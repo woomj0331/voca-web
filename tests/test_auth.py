@@ -127,6 +127,32 @@ class AccessControlTest(WebTestCase):
         self.assertIn('name="password2"', register)                                 # 비밀번호 확인은 가입 페이지에만
         self.assertNotIn('name="password2"', login)
 
+    def test_auth_pages_explain_how_to_use_with_real_rules(self):
+        """로그인·가입 페이지의 사용 방법·질문 답변은 실제 규칙 값(코드의 상수)과 같아야 한다."""
+        client = self.anonymous()
+        for path in ("/login", "/register"):
+            html = client.get(path).get_data(as_text=True)
+            self.assertIn("사용 방법", html, path)
+            self.assertIn("자주 묻는 질문", html, path)
+            self.assertEqual(html.count('class="step"'), 5, path)
+            self.assertGreaterEqual(html.count('class="faq-item"'), 6, path)
+            self.assertIn(f"{auth.MIN_PASSWORD_LENGTH}자 이상", html, path)
+            self.assertIn(f"{auth.MAX_FAILURES}번 연달아", html, path)
+            self.assertIn(f"{auth.BLOCK_SECONDS // 60}분 동안", html, path)
+            self.assertIn("다시 설정하는 기능이 없어요", html, path)        # 없는 기능을 있다고 안내하지 않는다
+            self.assertNotRegex(html, r"https?://", path)
+            self.assertNotRegex(html, r"""(?:href|src|action)=[^"'\s]""", path)
+        self.assertNotIn('action="/register"', client.get("/login").get_data(as_text=True))   # 질문 목록에 폼이 섞이지 않는다
+
+    def test_password_toggle_buttons_start_hidden_so_no_js_still_works(self):
+        client = self.anonymous()
+        login = client.get("/login").get_data(as_text=True)
+        register = client.get("/register").get_data(as_text=True)
+        self.assertEqual(login.count('class="pw-toggle" hidden'), 1)
+        self.assertEqual(register.count('class="pw-toggle" hidden'), 2)       # 비밀번호·확인 두 칸
+        for html in (login, register):
+            self.assertNotIn('type="text" name="password"', html)             # 처음에는 항상 가려진 입력
+
     def test_errors_appear_on_their_own_page(self):
         client = self.anonymous()
         failed_login = client.post("/login", data={"username": "nobody_x", "password": "wrong-pass-1"})

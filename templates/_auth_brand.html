@@ -1,0 +1,21 @@
+{# 로그인·회원가입 페이지의 왼쪽 소개 패널(장식용 예시 카드 포함). #}
+{% from "_icons.html" import icon %}
+<aside class="auth-brand">
+  <p class="brand-eyebrow">VOCA WEB</p>
+  <h2 class="brand-headline">단어는 매일 조금씩,<br>기록은 오래 남게.</h2>
+  <p class="brand-copy">암기 카드와 퀴즈, 하루 목표로 영어 단어를 꾸준히 익혀 보세요.</p>
+
+  <div class="mock-card" aria-hidden="true">
+    <div class="mock-top"><span>3 / 10</span><span class="mock-tag">신규</span></div>
+    <div class="mock-bar"><span></span></div>
+    <p class="mock-word">apple</p>
+    <p class="mock-phon">/ˈæp.əl/</p>
+    <p class="mock-meaning">사과</p>
+  </div>
+
+  <ul class="brand-points">
+    <li>{{ icon('study') }}<span>일차별 암기 카드로 단어를 외워요</span></li>
+    <li>{{ icon('quiz') }}<span>퀴즈로 확인하고 틀린 문항을 다시 봐요</span></li>
+    <li>{{ icon('home') }}<span>목표·정답률·연속 학습일을 한눈에</span></li>
+  </ul>
+</aside>

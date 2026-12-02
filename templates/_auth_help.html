@@ -1,0 +1,46 @@
+{# 로그인·회원가입 페이지 아래의 사용 방법과 자주 묻는 질문. 규칙 숫자는 코드의 값(app.py 전역)을 쓴다. #}
+<section class="guide">
+  <h2 class="section-title">사용 방법</h2>
+  <p class="section-sub">처음이어도 다섯 단계면 충분해요.</p>
+  <ol class="steps">
+    <li class="step"><span class="step-num">1</span><h3>회원가입</h3><p>아이디와 비밀번호({{ MIN_PASSWORD }}자 이상)만 정하면 바로 시작돼요.</p></li>
+    <li class="step"><span class="step-num">2</span><h3>단어 등록</h3><p>단어장에서 직접 입력하거나 CSV 파일로 한꺼번에 가져와요.</p></li>
+    <li class="step"><span class="step-num">3</span><h3>암기 카드</h3><p>일차별 카드로 단어를 보고 뜻을 떠올려 본 뒤 확인해요.</p></li>
+    <li class="step"><span class="step-num">4</span><h3>퀴즈</h3><p>단답형, 4지선다, OX로 확인하고 틀린 문항을 살펴봐요.</p></li>
+    <li class="step"><span class="step-num">5</span><h3>학습 기록</h3><p>대시보드에서 오늘 목표, 정답률, 연속 학습일, 레벨을 봐요.</p></li>
+  </ol>
+</section>
+
+<section class="faq">
+  <h2 class="section-title">자주 묻는 질문</h2>
+  <div class="faq-list">
+    <details class="faq-item">
+      <summary>아이디와 비밀번호는 어떻게 정하나요?</summary>
+      <p>아이디는 3~20자의 한글·영문·숫자·밑줄(_)을 쓸 수 있고, 대소문자만 다른 아이디는 같은 아이디로 봐요. 비밀번호는 {{ MIN_PASSWORD }}자 이상이면 돼요. 비밀번호는 암호화(해시)해서 저장하며 원문은 어디에도 남지 않아요.</p>
+    </details>
+    <details class="faq-item">
+      <summary>비밀번호를 잊어버렸어요.</summary>
+      <p>지금은 비밀번호를 다시 설정하는 기능이 없어요. 새 아이디로 가입해서 이어서 사용해 주세요.</p>
+    </details>
+    <details class="faq-item">
+      <summary>로그인이 안 돼요.</summary>
+      <p>아이디와 비밀번호를 다시 확인해 보세요. 같은 곳에서 {{ AUTH_MAX_FAILURES }}번 연달아 틀리면 {{ AUTH_BLOCK_MINUTES }}분 동안 로그인이 잠시 막혀요. 시간이 지나면 다시 시도할 수 있어요.</p>
+    </details>
+    <details class="faq-item">
+      <summary>단어는 어떻게 추가하나요?</summary>
+      <p>로그인한 뒤 단어장에서 영단어와 뜻을 직접 입력하거나, <code>영단어,뜻</code> 형식의 CSV 파일을 가져오세요. 발음기호와 예문 열은 선택이에요. 이미 있는 영단어는 건너뛰고 기존 단어를 그대로 둬요.</p>
+    </details>
+    <details class="faq-item">
+      <summary>내 학습 기록을 다른 사람이 볼 수 있나요?</summary>
+      <p>아니요. 학습 이력, 시험 결과, 즐겨찾기, 설정은 계정마다 따로 저장되고 다른 계정의 기록은 볼 수 없어요. 단어장은 모든 계정이 함께 사용해요.</p>
+    </details>
+    <details class="faq-item">
+      <summary>하루 학습량이나 시험 방식을 바꿀 수 있나요?</summary>
+      <p>설정에서 하루 학습량, 전날 복습 비율, 시험 문제 수·방향·형식을 바꿀 수 있어요. 바꾼 값은 저장되어 다시 접속해도 유지돼요.</p>
+    </details>
+    <details class="faq-item">
+      <summary>모바일에서도 쓸 수 있나요?</summary>
+      <p>네, PC와 모바일 화면 모두 지원해요. 모바일에서는 메뉴가 화면 아래쪽 탭으로 바뀌어요.</p>
+    </details>
+  </div>
+</section>
