@@ -274,7 +274,7 @@ class LinkRuleTest(WebTestCase):
 
     def test_no_host_or_unquoted_attributes(self):
         self.load_sample()
-        for path in ("/", "/words", "/study", "/exam", "/settings"):
+        for path in ("/", "/words", "/words?fav=1", "/study", "/exam", "/settings"):
             html = self.client.get(path).get_data(as_text=True)
             self.assertNotRegex(html, r"https?://", path)
             self.assertNotRegex(html, r"""(?:href|src|action)=[^"'\s]""", path)

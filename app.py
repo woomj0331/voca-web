@@ -11,9 +11,9 @@
 
 import json
 import sqlite3
-from datetime import datetime
+from datetime import date, datetime
 
-from flask import Flask, abort, g, redirect, render_template, request, url_for
+from flask import Flask, abort, g, jsonify, redirect, render_template, request, url_for
 
 import db
 import exam
@@ -70,10 +70,14 @@ def create_app(db_path=None):
     @app.route("/")
     def home():
         per_day = to_int(request.args.get("per_day"), store.get_settings(conn())["per_day"], 1, MAX_PER_DAY)
+        today = date.today()
+        today_word = store.word_of_day(conn(), today)
         return render_template(
             "stats.html", per_day=per_day, progress=store.progress_summary(conn(), per_day),
             by_exam=store.score_by_exam(conn()), by_date=store.score_by_date(conn()),
-            top_wrong=store.top_wrong_words(conn(), TOP_WRONG_LIMIT))
+            top_wrong=store.top_wrong_words(conn(), TOP_WRONG_LIMIT),
+            dash=store.dashboard(conn(), today), today_word=today_word,
+            favs=store.favorite_ids(conn()))
 
     # ---------- 단어 ----------
 
@@ -81,13 +85,20 @@ def create_app(db_path=None):
     def words():
         query = request.args.get("q", "").strip()
         page = to_int(request.args.get("page"), 1, 1)
-        rows, total = store.search_words(conn(), query, page)
+        only_fav = request.args.get("fav") == "1"
+        rows, total = store.search_words(conn(), query, page, only_favorites=only_fav)
         pages = max(1, -(-total // store.PAGE_SIZE))
         return render_template("words.html", rows=rows, total=total, query=query, page=page,
-                               pages=pages, msg=request.args.get("msg", ""))
+                               pages=pages, msg=request.args.get("msg", ""), only_fav=only_fav,
+                               fav_total=len(store.favorite_ids(conn())))
 
     def back_to_words(message):
         return redirect(url_for("words", msg=message))
+
+    def optional_fields():
+        """발음기호·예문은 선택 입력이다. 길이만 제한하고 없으면 빈 문자열."""
+        return (request.form.get("pronunciation", "").strip()[:100],
+                request.form.get("example", "").strip()[:300])
 
     @app.post("/words/add")
     def words_add():
@@ -95,7 +106,7 @@ def create_app(db_path=None):
         meaning = request.form.get("meaning", "").strip()
         if not term or not meaning:
             return back_to_words("영단어와 뜻을 모두 입력하세요.")
-        if store.add_word(conn(), term, meaning):
+        if store.add_word(conn(), term, meaning, *optional_fields()):
             return back_to_words(f"'{term}' 등록 완료")
         return back_to_words(f"'{term}' 은(는) 이미 등록돼 있습니다.")
 
@@ -105,7 +116,7 @@ def create_app(db_path=None):
         meaning = request.form.get("meaning", "").strip()
         if not term or not meaning:
             return back_to_words("영단어와 뜻을 모두 입력하세요.")
-        result = store.update_word(conn(), word_id, term, meaning)
+        result = store.update_word(conn(), word_id, term, meaning, *optional_fields())
         if result == "missing":
             abort(404)
         if result == "duplicate":
@@ -132,6 +143,50 @@ def create_app(db_path=None):
         return back_to_words(
             f"가져오기 완료: {added}개 등록, 중복 {duplicated}개 건너뜀, 형식 오류 {invalid}개 건너뜀")
 
+    # ---------- 즐겨찾기 ----------
+
+    def safe_next(target):
+        """돌아갈 주소. 이 사이트 안의 '/' 경로만 허용한다(//host 같은 바깥 주소는 막는다)."""
+        if target and target.startswith("/") and not target.startswith("//"):
+            return target
+        return url_for("words")
+
+    @app.post("/words/<int:word_id>/favorite")
+    def words_favorite(word_id):
+        """JS 없이도 동작하는 즐겨찾기 토글(폼 전송). JS 가 있으면 /api/favorites 를 쓴다."""
+        if store.toggle_favorite(conn(), word_id) is None:
+            abort(404)
+        return redirect(safe_next(request.form.get("next", "")))
+
+    @app.post("/api/favorites")
+    def api_favorites_toggle():
+        word_id = to_int((request.get_json(silent=True) or {}).get("word_id"), 0, 0)
+        state = store.toggle_favorite(conn(), word_id) if word_id else None
+        if state is None:
+            return jsonify(error="없는 단어입니다."), 404
+        return jsonify(word_id=word_id, favorite=state, count=len(store.favorite_ids(conn())))
+
+    @app.get("/api/favorites")
+    def api_favorites_list():
+        return jsonify(words=[{"id": w.id, "term": w.term, "meaning": w.meaning,
+                               "pronunciation": w.pronunciation, "example": w.example}
+                              for w in store.list_favorites(conn())])
+
+    # ---------- 대시보드 API ----------
+
+    @app.get("/api/dashboard")
+    def api_dashboard():
+        return jsonify(store.dashboard(conn(), date.today()))
+
+    @app.get("/api/words/today")
+    def api_word_of_day():
+        word = store.word_of_day(conn(), date.today())
+        if word is None:
+            return jsonify(word=None)
+        return jsonify(word={"id": word.id, "term": word.term, "meaning": word.meaning,
+                             "pronunciation": word.pronunciation, "example": word.example,
+                             "favorite": word.id in store.favorite_ids(conn())})
+
     # ---------- 암기 ----------
 
     @app.route("/study")
@@ -147,7 +202,7 @@ def create_app(db_path=None):
         item = plan[index] if index < len(plan) else None
         return render_template("study.html", day=day, per_day=per_day, index=index, plan=plan,
                                item=item, total_days=progress["total_days"],
-                               prev_ratio=saved["prev_ratio"])
+                               prev_ratio=saved["prev_ratio"], favs=store.favorite_ids(conn()))
 
     @app.post("/study/next")
     def study_next():

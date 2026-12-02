@@ -1,0 +1,8 @@
+{# 즐겨찾기 별 버튼. JS 가 있으면 /api/favorites 로 바로 바꾸고, 없으면 폼 전송으로 같은 일을 한다. #}
+{% macro fav_button(word_id, is_fav) -%}
+<form class="fav-form" method="post" action="/words/{{ word_id }}/favorite">
+  <input type="hidden" name="next" value="{{ request.full_path.rstrip('?') }}">
+  <button type="submit" class="fav-btn{{ ' on' if is_fav }}" data-fav="{{ word_id }}"
+          aria-pressed="{{ 'true' if is_fav else 'false' }}" title="즐겨찾기">★</button>
+</form>
+{%- endmacro %}

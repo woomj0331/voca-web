@@ -161,3 +161,42 @@ summary { cursor: pointer; color: var(--blue); } summary:hover { color: var(--gr
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; transition-duration: .01ms !important; }
 }
+
+/* 즐겨찾기 별 */
+.fav-form { margin: 0; display: inline; }
+.fav-btn { padding: 4px 10px; font-size: 1.25rem; line-height: 1; color: #55608f; background: transparent; box-shadow: none; border: 1px solid transparent; }
+.fav-btn:hover { color: var(--amber); background: rgba(255, 184, 77, .1); box-shadow: 0 0 14px rgba(255, 184, 77, .4); transform: scale(1.12); }
+.fav-btn.on { color: var(--amber); text-shadow: 0 0 12px rgba(255, 184, 77, .9); }
+.fav-btn.pop { animation: pop .35s ease; }
+@keyframes pop { 0% { transform: scale(.7); } 60% { transform: scale(1.35); } 100% { transform: scale(1); } }
+.fav-top { text-align: right; margin-bottom: -10px; }
+.fav-cell { width: 54px; }
+
+/* 발음기호 · 예문 */
+.phon { color: var(--blue); font-family: "Segoe UI", "Malgun Gothic", sans-serif; letter-spacing: .02em; margin: -4px 0 6px; }
+.hint.phon { margin: 0; }
+.example { max-width: 34em; margin: 4px auto 14px; padding: 10px 14px; border-left: 3px solid var(--purple); border-radius: 0 10px 10px 0;
+  background: rgba(155, 92, 255, .1); color: #d8cfff; text-align: left; font-style: italic; }
+
+/* 레벨 · 연속 학습 · 오늘의 단어 */
+.level-line { display: flex; align-items: center; justify-content: space-between; margin: 0 0 10px; }
+.level-badge { padding: 4px 14px; border-radius: 999px; font-weight: 800; color: #04120a; background: linear-gradient(135deg, var(--green), var(--blue));
+  box-shadow: 0 0 16px rgba(57, 255, 136, .5); }
+.center { text-align: center; }
+.stat-grid { margin-top: 14px; }
+.ring-blue { background: radial-gradient(closest-side, #0a0f2e 78%, transparent 80% 100%), conic-gradient(var(--blue) calc(var(--p) * 1%), rgba(255, 255, 255, .08) 0);
+  box-shadow: 0 0 26px rgba(47, 139, 255, .3); }
+.ring-purple { background: radial-gradient(closest-side, #0a0f2e 78%, transparent 80% 100%), conic-gradient(var(--purple) calc(var(--p) * 1%), rgba(255, 255, 255, .08) 0);
+  box-shadow: 0 0 26px rgba(155, 92, 255, .3); }
+.word-of-day { text-align: center; background: linear-gradient(145deg, rgba(47, 139, 255, .14), rgba(155, 92, 255, .1)); border-color: rgba(47, 139, 255, .4); }
+.word-of-day h2 { text-align: left; }
+
+/* 최근 7일 막대 그래프 */
+.week { display: flex; align-items: flex-end; gap: 10px; height: 170px; padding-top: 6px; }
+.week-col { flex: 1; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; }
+.week-bar { width: 100%; max-width: 54px; flex: 1; display: flex; align-items: flex-end; border-radius: 10px 10px 4px 4px; background: rgba(255, 255, 255, .05); overflow: hidden; }
+.week-bar > span { display: block; width: 100%; min-height: 3px; border-radius: 10px 10px 4px 4px; transform-origin: bottom;
+  background: linear-gradient(180deg, var(--green), var(--blue)); box-shadow: 0 0 14px rgba(57, 255, 136, .5); animation: grow-up .8s ease both; }
+@keyframes grow-up { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+.week-num { font-size: .8rem; color: var(--ink); } .week-day { font-size: .75rem; color: var(--muted); }
+@media (max-width: 760px) { .week { gap: 5px; height: 140px; } .fav-cell { width: 40px; } }
