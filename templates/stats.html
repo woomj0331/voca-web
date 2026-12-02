@@ -1,5 +1,22 @@
 {% extends "base.html" %}
 {% block title %}학습 통계{% endblock %}
+{% block shell_class %}with-aside{% endblock %}
+{% block aside %}
+{% set percent = (100 * progress.studied / progress.total)|round|int if progress.total else 0 %}
+<section class="card">
+  <h2>암기 진도율</h2>
+  <div class="ring" style="--p: {{ percent }}"><b>{{ percent }}%</b><small>{{ progress.studied }} / {{ progress.total }}</small></div>
+  <div class="stat-grid">
+    <div class="stat"><b>{{ progress.current_day }}</b><span>현재 일차</span></div>
+    <div class="stat"><b>{{ progress.total_days }}</b><span>전체 일차</span></div>
+  </div>
+</section>
+<section class="card">
+  <h2>빠른 시작</h2>
+  <p><a class="button" href="/study">이어서 학습</a></p>
+  <p><a class="button secondary" href="/exam">퀴즈 시작</a></p>
+</section>
+{% endblock %}
 {% block body %}
 <h1>학습 진척 통계</h1>
 

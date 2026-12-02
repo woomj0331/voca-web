@@ -3,22 +3,39 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#05060d">
   <title>{% block title %}단어장{% endblock %} · 영단어 암기장</title>
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body>
-  <header class="topbar">
-    <a class="brand" href="/">영단어 암기장</a>
-    <nav>
-      <a href="/">통계</a>
-      <a href="/words">단어</a>
-      <a href="/study">암기</a>
-      <a href="/exam">시험</a>
-      <a href="/settings">설정</a>
-    </nav>
-  </header>
-  <main class="page">
-    {% block body %}{% endblock %}
-  </main>
+  <canvas id="fx-bg" aria-hidden="true"></canvas>
+  <div id="boot" aria-hidden="true">
+    <div class="boot-ring"></div>
+    <p class="boot-text">VOCA<span>·</span>WEB</p>
+  </div>
+
+  {% set path = request.path %}
+  <div class="shell {% block shell_class %}{% endblock %}">
+    <aside class="sidebar">
+      <a class="brand" href="/"><span class="brand-mark"></span><span class="brand-text">영단어 암기장</span></a>
+      <nav class="nav">
+        <a href="/" class="{{ 'active' if path == '/' }}"><i class="ico ico-home"></i><span>대시보드</span></a>
+        <a href="/study" class="{{ 'active' if path.startswith('/study') }}"><i class="ico ico-study"></i><span>학습</span></a>
+        <a href="/exam" class="{{ 'active' if path.startswith('/exam') }}"><i class="ico ico-quiz"></i><span>퀴즈</span></a>
+        <a href="/words" class="{{ 'active' if path.startswith('/words') }}"><i class="ico ico-words"></i><span>단어장</span></a>
+        <a href="/settings" class="{{ 'active' if path.startswith('/settings') }}"><i class="ico ico-set"></i><span>설정</span></a>
+      </nav>
+      <p class="side-foot">Level up your vocabulary</p>
+    </aside>
+
+    <main class="page" id="page">
+      {% block body %}{% endblock %}
+    </main>
+
+    <aside class="panel">
+      {% block aside %}{% endblock %}
+    </aside>
+  </div>
+  <script src="/static/fx.js"></script>
 </body>
 </html>
