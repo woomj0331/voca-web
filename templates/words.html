@@ -2,74 +2,83 @@
 {% from "_fav.html" import fav_button with context %}
 {% block title %}단어{% endblock %}
 {% block body %}
-<header class="page-head"><div><h1>단어 관리</h1><p class="sub">단어를 등록하고, 찾고, 즐겨찾기로 모아 보세요.</p></div></header>
+<header class="page-head">
+  <div>
+    <p class="eyebrow">단어장</p>
+    <h1>단어 관리</h1>
+    <p class="sub">단어를 등록하고, 찾고, 즐겨찾기로 모아 보세요.</p>
+  </div>
+  <span class="pill">전체 {{ total }}개{% if query %} · 검색: {{ query }}{% endif %}{% if only_fav %} · 즐겨찾기만{% endif %}</span>
+</header>
 {% if msg %}<p class="notice">{{ msg }}</p>{% endif %}
 
-<section class="card">
-  <h2>단어 등록</h2>
-  <form class="row" method="post" action="/words/add">
-    <input name="term" placeholder="영단어" required maxlength="100">
-    <input name="meaning" placeholder="뜻" required maxlength="200">
-    <input name="pronunciation" placeholder="발음기호 (선택)" maxlength="100">
-    <input name="example" placeholder="예문 (선택)" maxlength="300">
-    <button type="submit">등록</button>
-  </form>
-  <form class="row" method="post" action="/words/import" enctype="multipart/form-data">
-    <input type="file" name="csv_file" accept=".csv,text/csv" required>
-    <button type="submit">CSV 가져오기</button>
-  </form>
-  <p class="hint">CSV 형식: 첫 줄 <code>영단어,뜻</code> (선택으로 <code>발음기호,예문</code> 두 열을 더할 수 있음), UTF-8. 이미 있는 영단어는 기존 단어를 유지하고 건너뜁니다.</p>
-</section>
+<details class="card add-panel"{% if not total %} open{% endif %}>
+  <summary><span class="plus" aria-hidden="true">+</span> 단어 등록 · CSV 가져오기</summary>
+  <div class="add-body">
+    <form class="add-grid" method="post" action="/words/add">
+      <input name="term" placeholder="영단어" required maxlength="100" aria-label="영단어">
+      <input name="meaning" placeholder="뜻" required maxlength="200" aria-label="뜻">
+      <input name="pronunciation" placeholder="발음기호 (선택)" maxlength="100" aria-label="발음기호">
+      <input name="example" placeholder="예문 (선택)" maxlength="300" aria-label="예문">
+      <button type="submit">등록</button>
+    </form>
+    <form class="import-row" method="post" action="/words/import" enctype="multipart/form-data">
+      <input type="file" name="csv_file" accept=".csv,text/csv" required>
+      <button type="submit" class="secondary-btn">CSV 가져오기</button>
+    </form>
+    <p class="hint">CSV 형식: 첫 줄 <code>영단어,뜻</code> (선택으로 <code>발음기호,예문</code> 두 열을 더할 수 있음), UTF-8. 이미 있는 영단어는 기존 단어를 유지하고 건너뜁니다.</p>
+  </div>
+</details>
 
-<section class="card">
-  <h2>단어 목록 <span class="hint">전체 {{ total }}개{% if query %} (검색: {{ query }}){% endif %}{% if only_fav %} · 즐겨찾기만{% endif %}</span></h2>
-  <form class="row" method="get" action="/words">
-    <input name="q" value="{{ query }}" placeholder="영단어 또는 뜻 검색">
+<section class="card list-card">
+  <form class="search-bar" method="get" action="/words">
+    <input class="search-input" type="search" name="q" value="{{ query }}" placeholder="영단어 또는 뜻 검색" aria-label="검색">
     {% if only_fav %}<input type="hidden" name="fav" value="1">{% endif %}
     <button type="submit">검색</button>
-    {% if only_fav %}
-    <a class="button secondary" href="/words?q={{ query|urlencode }}">전체 보기</a>
-    {% else %}
-    <a class="button secondary" href="/words?q={{ query|urlencode }}&amp;fav=1">★ 즐겨찾기만 ({{ fav_total }})</a>
-    {% endif %}
+    <span class="tabs">
+      <a class="tab{{ ' on' if not only_fav }}" href="/words?q={{ query|urlencode }}">전체</a>
+      <a class="tab{{ ' on' if only_fav }}" href="/words?q={{ query|urlencode }}&amp;fav=1">★ 즐겨찾기 {{ fav_total }}</a>
+    </span>
   </form>
+
   {% if rows %}
-  <table>
-    <thead><tr><th></th><th>영단어</th><th>뜻</th><th>관리</th></tr></thead>
-    <tbody>
+  <ul class="word-list">
     {% for w in rows %}
-      <tr>
-        <td class="fav-cell">{{ fav_button(w.id, w.is_fav) }}</td>
-        <td>{{ w.term }}{% if w.pronunciation %}<br><span class="hint phon">{{ w.pronunciation }}</span>{% endif %}</td>
-        <td>{{ w.meaning }}{% if w.example %}<br><span class="hint">{{ w.example }}</span>{% endif %}</td>
-        <td>
-          <details>
-            <summary>수정·삭제</summary>
-            <form class="row" method="post" action="/words/{{ w.id }}/edit">
-              <input name="term" value="{{ w.term }}" required maxlength="100">
-              <input name="meaning" value="{{ w.meaning }}" required maxlength="200">
-              <input name="pronunciation" value="{{ w.pronunciation }}" placeholder="발음기호 (선택)" maxlength="100">
-              <input name="example" value="{{ w.example }}" placeholder="예문 (선택)" maxlength="300">
-              <button type="submit">저장</button>
-            </form>
-            <form method="post" action="/words/{{ w.id }}/delete">
-              <button type="submit" class="danger">삭제</button>
-            </form>
-          </details>
-        </td>
-      </tr>
+    <li class="word-row">
+      <div class="word-fav">{{ fav_button(w.id, w.is_fav) }}</div>
+      <div class="word-main">
+        <strong class="w-term">{{ w.term }}</strong>
+        {% if w.pronunciation %}<span class="w-phon">{{ w.pronunciation }}</span>{% endif %}
+      </div>
+      <div class="word-mean">
+        <span class="w-meaning">{{ w.meaning }}</span>
+        {% if w.example %}<span class="w-example">{{ w.example }}</span>{% endif %}
+      </div>
+      <details class="word-edit">
+        <summary>수정·삭제</summary>
+        <div class="edit-body">
+          <form class="edit-grid" method="post" action="/words/{{ w.id }}/edit">
+            <input name="term" value="{{ w.term }}" required maxlength="100" aria-label="영단어">
+            <input name="meaning" value="{{ w.meaning }}" required maxlength="200" aria-label="뜻">
+            <input name="pronunciation" value="{{ w.pronunciation }}" placeholder="발음기호 (선택)" maxlength="100" aria-label="발음기호">
+            <input name="example" value="{{ w.example }}" placeholder="예문 (선택)" maxlength="300" aria-label="예문">
+            <button type="submit">저장</button>
+          </form>
+          <form method="post" action="/words/{{ w.id }}/delete"><button type="submit" class="danger">삭제</button></form>
+        </div>
+      </details>
+    </li>
     {% endfor %}
-    </tbody>
-  </table>
+  </ul>
   <p class="pager">
-    {% if page > 1 %}<a href="/words?q={{ query|urlencode }}{% if only_fav %}&amp;fav=1{% endif %}&amp;page={{ page - 1 }}">이전</a>{% endif %}
-    {{ page }} / {{ pages }}
-    {% if page < pages %}<a href="/words?q={{ query|urlencode }}{% if only_fav %}&amp;fav=1{% endif %}&amp;page={{ page + 1 }}">다음</a>{% endif %}
+    {% if page > 1 %}<a class="page-btn" href="/words?q={{ query|urlencode }}{% if only_fav %}&amp;fav=1{% endif %}&amp;page={{ page - 1 }}">‹ 이전</a>{% endif %}
+    <span>{{ page }} / {{ pages }}</span>
+    {% if page < pages %}<a class="page-btn" href="/words?q={{ query|urlencode }}{% if only_fav %}&amp;fav=1{% endif %}&amp;page={{ page + 1 }}">다음 ›</a>{% endif %}
   </p>
   {% elif only_fav %}
-  <p class="empty">즐겨찾기한 단어가 없습니다. 목록에서 ★ 를 눌러 담아 보세요.</p>
+  <p class="empty empty-state">즐겨찾기한 단어가 없습니다. 목록에서 ★ 를 눌러 담아 보세요.</p>
   {% else %}
-  <p class="empty">등록된 단어가 없습니다. 위에서 등록하거나 CSV를 가져오세요.</p>
+  <p class="empty empty-state">등록된 단어가 없습니다. 위에서 등록하거나 CSV를 가져오세요.</p>
   {% endif %}
 </section>
 {% endblock %}

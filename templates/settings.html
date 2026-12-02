@@ -1,41 +1,65 @@
 {% extends "base.html" %}
 {% block title %}설정{% endblock %}
 {% block body %}
-<header class="page-head"><div><h1>설정</h1><p class="sub">학습 방식과 계정을 관리해요.</p></div></header>
+<header class="page-head">
+  <div><p class="eyebrow">설정</p><h1>설정</h1><p class="sub">학습 방식과 계정을 관리해요.</p></div>
+</header>
 {% if msg %}<p class="notice">{{ msg }}</p>{% endif %}
 {% for error in errors %}<p class="notice error">{{ error }}</p>{% endfor %}
-<section class="card">
-  <h2>계정</h2>
-  <form class="account-row" method="post" action="/logout">
-    <span>로그인한 계정: <b>{{ current_user.username }}</b></span>
-    <button type="submit" class="logout-btn">로그아웃</button>
-  </form>
-  <p class="hint">설정과 학습 기록은 계정마다 따로 저장됩니다.</p>
+
+<section class="card account-card">
+  <span class="avatar avatar-lg">{{ current_user.username[0]|upper }}</span>
+  <div class="account-info">
+    <p class="account-name">{{ current_user.username }}</p>
+    <p class="hint">설정과 학습 기록은 계정마다 따로 저장됩니다.</p>
+  </div>
+  <form method="post" action="/logout"><button type="submit" class="logout-btn">로그아웃</button></form>
 </section>
-<form method="post" action="/settings">
-  <section class="card">
+
+<form class="settings-form" method="post" action="/settings">
+  <section class="card settings-group">
     <h2>암기</h2>
-    <p><label>하루 학습량(단어 수) <input type="number" name="per_day" value="{{ values.per_day }}" min="1" max="200" required></label></p>
-    <p><label>전날 복습 비율(%) <input type="number" name="prev_ratio" value="{{ values.prev_ratio }}" min="0" max="100" required></label>
-      <span class="hint">전날 외운 단어 중 이 비율만큼 오늘 다시 섞습니다.</span></p>
-    <p><label>자주 틀린 단어 복습 비율(%) <input type="number" name="wrong_ratio" value="{{ values.wrong_ratio }}" min="0" max="100" required></label>
-      <span class="hint">하루 학습량 대비 이 비율까지 자주 틀린 단어를 섞습니다.</span></p>
+    <div class="setting">
+      <div class="setting-label"><label for="s-per-day">하루 학습량(단어 수)</label></div>
+      <div class="setting-control"><input id="s-per-day" type="number" name="per_day" value="{{ values.per_day }}" min="1" max="200" required></div>
+    </div>
+    <div class="setting">
+      <div class="setting-label"><label for="s-prev">전날 복습 비율(%)</label><p class="hint">전날 외운 단어 중 이 비율만큼 오늘 다시 섞습니다.</p></div>
+      <div class="setting-control"><input id="s-prev" type="number" name="prev_ratio" value="{{ values.prev_ratio }}" min="0" max="100" required></div>
+    </div>
+    <div class="setting">
+      <div class="setting-label"><label for="s-wrong">자주 틀린 단어 복습 비율(%)</label><p class="hint">하루 학습량 대비 이 비율까지 자주 틀린 단어를 섞습니다.</p></div>
+      <div class="setting-control"><input id="s-wrong" type="number" name="wrong_ratio" value="{{ values.wrong_ratio }}" min="0" max="100" required></div>
+    </div>
   </section>
-  <section class="card">
+
+  <section class="card settings-group">
     <h2>시험 기본값</h2>
-    <p><label>문제 수 <input type="number" name="exam_count" value="{{ values.exam_count }}" min="1" max="100" required></label></p>
-    <p>출제 방향
-      {% for d in directions %}
-      <label class="inline"><input type="radio" name="exam_direction" value="{{ d }}" {% if d == values.exam_direction %}checked{% endif %}> {{ DIRECTION_LABELS[d] }}</label>
-      {% endfor %}
-    </p>
-    <p>출제 형식
-      {% for t in types %}
-      <label class="inline"><input type="checkbox" name="exam_types" value="{{ t }}" {% if t in values.exam_types %}checked{% endif %}> {{ TYPE_LABELS[t] }}</label>
-      {% endfor %}
-    </p>
+    <div class="setting">
+      <div class="setting-label"><label for="s-count">문제 수</label></div>
+      <div class="setting-control"><input id="s-count" type="number" name="exam_count" value="{{ values.exam_count }}" min="1" max="100" required></div>
+    </div>
+    <div class="setting">
+      <div class="setting-label"><span class="setting-title">출제 방향</span></div>
+      <div class="setting-control segmented">
+        {% for d in directions %}
+        <label class="seg"><input type="radio" name="exam_direction" value="{{ d }}" {% if d == values.exam_direction %}checked{% endif %}><span>{{ DIRECTION_LABELS[d] }}</span></label>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="setting">
+      <div class="setting-label"><span class="setting-title">출제 형식</span></div>
+      <div class="setting-control segmented">
+        {% for t in types %}
+        <label class="seg"><input type="checkbox" name="exam_types" value="{{ t }}" {% if t in values.exam_types %}checked{% endif %}><span>{{ TYPE_LABELS[t] }}</span></label>
+        {% endfor %}
+      </div>
+    </div>
   </section>
-  <button type="submit">저장</button>
-  <p class="hint">설정은 DB에 저장되어 다시 접속해도 유지됩니다.</p>
+
+  <div class="save-bar">
+    <p class="hint">설정은 DB에 저장되어 다시 접속해도 유지됩니다.</p>
+    <button type="submit">저장</button>
+  </div>
 </form>
 {% endblock %}

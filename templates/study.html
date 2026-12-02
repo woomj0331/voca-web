@@ -1,29 +1,33 @@
 {% extends "base.html" %}
 {% from "_fav.html" import fav_button with context %}
+{% from "_icons.html" import icon %}
 {% block title %}암기{% endblock %}
 {% block body %}
 <header class="page-head">
   <div>
-    <h1>암기 — {{ day }}일차</h1>
+    <p class="eyebrow">학습</p>
+    <h1>{{ day }}일차 암기</h1>
     <p class="sub">카드를 보고 뜻을 떠올린 뒤, 눌러서 확인하세요.</p>
   </div>
+  <form class="toolbar" method="get" action="/study">
+    <label class="mini-field"><span>일차</span><input type="number" name="day" value="{{ day }}" min="1" required></label>
+    <label class="mini-field"><span>하루 단어 수</span><input type="number" name="per_day" value="{{ per_day }}" min="1" max="200" required></label>
+    <button type="submit" class="button secondary button-sm">이동</button>
+  </form>
 </header>
 
-<section class="card">
-  <form class="row" method="get" action="/study">
-    <label>일차 <input type="number" name="day" value="{{ day }}" min="1" required></label>
-    <label>하루 단어 수 <input type="number" name="per_day" value="{{ per_day }}" min="1" max="200" required></label>
-    <button type="submit" class="button secondary">이 일차로 시작</button>
-  </form>
-  <p class="hint">전체 {{ total_days }}일차. 신규 단어 + 전날 복습 {{ prev_ratio }}% + 자주 틀린 단어가 섞입니다. <a href="/settings">설정에서 바꾸기</a></p>
-</section>
+<p class="study-hint">전체 {{ total_days }}일차 · 신규 단어 + 전날 복습 {{ prev_ratio }}% + 자주 틀린 단어가 섞입니다. <a href="/settings">설정에서 바꾸기</a></p>
 
 {% if not plan %}
-<p class="empty">{{ day }}일차에 외울 단어가 없습니다. 단어를 더 등록하거나 일차를 낮춰 보세요.</p>
+<section class="card empty-state">
+  <p class="empty-title">{{ day }}일차에 외울 단어가 없습니다.</p>
+  <p class="empty">단어를 더 등록하거나 일차를 낮춰 보세요.</p>
+  <p><a class="button" href="/words">단어 등록하러 가기</a></p>
+</section>
 {% elif item %}
 <section class="card study-card">
   <div class="study-top">
-    <span class="left"><span>{{ index + 1 }} / {{ plan|length }}</span><span class="tag tag-{{ item.tag }}">{{ TAG_LABELS[item.tag] }}</span></span>
+    <span class="left"><span class="counter">{{ index + 1 }} / {{ plan|length }}</span><span class="tag tag-{{ item.tag }}">{{ TAG_LABELS[item.tag] }}</span></span>
     {{ fav_button(item.word.id, item.word.id in favs) }}
   </div>
   <div class="bar study-progress"><span style="width: {{ (100 * (index + 1) / plan|length)|round|int }}%"></span></div>
@@ -33,7 +37,7 @@
     <span class="word">{{ item.word.term }}</span>
     {% if item.word.pronunciation %}<span class="phon">{{ item.word.pronunciation }}</span>{% endif %}
   </label>
-  <label for="flip" class="reveal-btn"><span class="when-closed">뜻 보기</span><span class="when-open">뜻 숨기기</span></label>
+  <label for="flip" class="reveal-btn"><span class="when-closed">뜻 보기</span><span class="when-open">뜻 숨기기</span><kbd>Space</kbd></label>
   <div class="reveal">
     <div class="reveal-inner">
       <p class="meaning">{{ item.word.meaning }}</p>
@@ -47,14 +51,15 @@
     <input type="hidden" name="i" value="{{ index }}">
     <input type="hidden" name="word_id" value="{{ item.word.id }}">
     <input type="hidden" name="tag" value="{{ item.tag }}">
-    <button type="submit" id="study-next">외웠어요, 다음 →</button>
-    <p class="hint">스페이스 키로 뜻 보기, → 키로 다음 카드</p>
+    <button type="submit" id="study-next">외웠어요, 다음 <kbd>→</kbd></button>
   </form>
 </section>
 {% else %}
-<section class="card center">
-  <p class="big">{{ day }}일차 암기를 마쳤습니다.</p>
-  <p><a class="button" href="/study?day={{ day + 1 }}&amp;per_day={{ per_day }}">{{ day + 1 }}일차 시작</a>
+<section class="card empty-state done">
+  <div class="done-mark" aria-hidden="true">{{ icon('trophy') }}</div>
+  <p class="empty-title">{{ day }}일차 암기를 마쳤습니다.</p>
+  <p class="empty">수고했어요. 바로 시험으로 확인하거나 다음 일차로 넘어가세요.</p>
+  <p class="actions"><a class="button" href="/study?day={{ day + 1 }}&amp;per_day={{ per_day }}">{{ day + 1 }}일차 시작</a>
      <a class="button secondary" href="/exam">시험 보러 가기</a></p>
 </section>
 {% endif %}

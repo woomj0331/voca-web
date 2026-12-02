@@ -1,23 +1,39 @@
 {% extends "base.html" %}
 {% block title %}시험{% endblock %}
 {% block body %}
-<header class="page-head"><div><h1>시험</h1><p class="sub">문제 수와 방식을 고르고 실력을 확인해 보세요.</p></div></header>
+<header class="page-head">
+  <div>
+    <p class="eyebrow">퀴즈</p>
+    <h1>시험</h1>
+    <p class="sub">문제 수와 방식을 고르고 실력을 확인해 보세요.</p>
+  </div>
+  <span class="pill">등록된 단어 {{ total }}개</span>
+</header>
 {% if msg %}<p class="notice">{{ msg }}</p>{% endif %}
-<section class="card">
-  <p class="hint">등록된 단어 {{ total }}개. 본 적 없는 단어, 오래된 단어, 자주 틀린 단어가 더 많이 나옵니다.</p>
-  <form method="post" action="/exam/start">
-    <p><label>문제 수 <input type="number" name="count" value="{{ defaults.exam_count }}" min="1" max="100" required></label></p>
-    <p>출제 방향
+<form class="setup" method="post" action="/exam/start">
+  <section class="card setup-row">
+    <div class="setup-label">
+      <h2>문제 수</h2>
+      <p class="hint">본 적 없는 단어, 오래된 단어, 자주 틀린 단어가 더 많이 나옵니다.</p>
+    </div>
+    <div class="setup-control"><input class="count-input" type="number" name="count" value="{{ defaults.exam_count }}" min="1" max="100" required aria-label="문제 수"></div>
+  </section>
+  <section class="card setup-row">
+    <div class="setup-label"><h2>출제 방향</h2><p class="hint">하나를 고르세요.</p></div>
+    <div class="setup-control segmented">
       {% for d in directions %}
-      <label class="inline"><input type="radio" name="direction" value="{{ d }}" {% if d == defaults.exam_direction %}checked{% endif %}> {{ DIRECTION_LABELS[d] }}</label>
+      <label class="seg"><input type="radio" name="direction" value="{{ d }}" {% if d == defaults.exam_direction %}checked{% endif %}><span>{{ DIRECTION_LABELS[d] }}</span></label>
       {% endfor %}
-    </p>
-    <p>출제 형식
+    </div>
+  </section>
+  <section class="card setup-row">
+    <div class="setup-label"><h2>출제 형식</h2><p class="hint">하나 이상 고르세요.</p></div>
+    <div class="setup-control segmented">
       {% for t in types %}
-      <label class="inline"><input type="checkbox" name="types" value="{{ t }}" {% if t in defaults.exam_types %}checked{% endif %}> {{ TYPE_LABELS[t] }}</label>
+      <label class="seg"><input type="checkbox" name="types" value="{{ t }}" {% if t in defaults.exam_types %}checked{% endif %}><span>{{ TYPE_LABELS[t] }}</span></label>
       {% endfor %}
-    </p>
-    <button type="submit">시험 시작</button>
-  </form>
-</section>
+    </div>
+  </section>
+  <div class="setup-actions"><button type="submit" class="button-lg">시험 시작</button></div>
+</form>
 {% endblock %}

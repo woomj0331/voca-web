@@ -1,32 +1,35 @@
 {% extends "base.html" %}
 {% block title %}시험 결과{% endblock %}
 {% block body %}
-<header class="page-head"><div><h1>시험 결과</h1></div></header>
+<header class="page-head">
+  <div><p class="eyebrow">퀴즈</p><h1>시험 결과</h1></div>
+  <p class="actions"><a class="button" href="/exam">다시 시험 보기</a> <a class="button secondary" href="/">통계 보기</a></p>
+</header>
 <section class="card score-card">
-  <p class="score">{{ rate }}<small>점</small></p>
-  <p class="big center">{{ right }} / {{ total }} 정답 ({{ rate }}점)</p>
-  <div class="bar"><span style="width: {{ rate }}%"></span></div>
+  <div class="ring" style="--p: {{ rate }}"><p class="score">{{ rate }}<small>점</small></p></div>
+  <div class="score-text">
+    <p class="big">{{ right }} / {{ total }} 정답 ({{ rate }}점)</p>
+    <p class="hint">{% if wrong %}틀린 {{ wrong|length }}문항은 아래에서 정답과 함께 확인하세요.{% else %}모두 맞혔습니다!{% endif %}</p>
+    <div class="bar"><span style="width: {{ rate }}%"></span></div>
+  </div>
 </section>
 
 {% if wrong %}
 <section class="card">
   <h2>틀린 문항</h2>
-  <table>
-    <thead><tr><th>번호</th><th>문제</th><th>내 답</th><th>정답</th></tr></thead>
-    <tbody>
-    {% for w in wrong %}
-      <tr>
-        <td>{{ w.seq }}</td>
-        <td>{{ w.prompt }}{% if w.qtype == 'ox' %} → {{ w.shown }}{% endif %}</td>
-        <td>{{ w.given if w.given != '' else '(무응답)' }}</td>
-        <td>{{ w.answer }}</td>
-      </tr>
-    {% endfor %}
-    </tbody>
-  </table>
+  <ul class="wrong-list">
+  {% for w in wrong %}
+    <li>
+      <span class="wrong-no">{{ w.seq }}</span>
+      <div class="wrong-body">
+        <p class="wrong-q">{{ w.prompt }}{% if w.qtype == 'ox' %} → {{ w.shown }}{% endif %}</p>
+        <p class="wrong-a"><span class="ans bad">내 답 {{ w.given if w.given != '' else '(무응답)' }}</span><span class="ans good">정답 {{ w.answer }}</span></p>
+      </div>
+    </li>
+  {% endfor %}
+  </ul>
 </section>
 {% else %}
 <p class="notice">모두 맞혔습니다!</p>
 {% endif %}
-<p><a class="button" href="/exam">다시 시험 보기</a> <a class="button secondary" href="/">통계 보기</a></p>
 {% endblock %}

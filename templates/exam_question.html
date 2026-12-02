@@ -1,27 +1,35 @@
 {% extends "base.html" %}
 {% block title %}시험 {{ seq }}번{% endblock %}
 {% block body %}
-<header class="page-head"><div><h1>시험 {{ seq }} / {{ exam.question_count }}</h1></div></header>
-<div class="bar exam-progress"><span style="width: {{ (100 * (seq - 1) / exam.question_count)|round|int }}%"></span></div>
-<section class="card">
-  <p class="q-meta"><span class="tag">{{ TYPE_LABELS[item.qtype] }}</span><span class="tag">{{ DIRECTION_LABELS[item.direction] }}</span></p>
-  <p class="big">{{ item.prompt }}</p>
-  <form method="post" action="/exam/{{ exam.id }}/{{ seq }}">
-    {% if item.qtype == 'short' %}
-      <p><input name="response" autocomplete="off" autofocus placeholder="정답 입력"></p>
-    {% elif item.qtype == 'mc4' %}
-      {% for choice in choices %}
-      <p><label class="choice"><input type="radio" name="response" value="{{ loop.index0 }}" required> {{ loop.index }}. {{ choice }}</label></p>
-      {% endfor %}
-    {% else %}
-      <p class="hint">이 뜻(또는 단어)이 맞는 짝일까요?</p>
-      <p class="big meaning">{{ item.shown }}</p>
-      <p>
-        <label class="choice"><input type="radio" name="response" value="O" required> O 맞음</label>
-        <label class="choice"><input type="radio" name="response" value="X"> X 틀림</label>
-      </p>
-    {% endif %}
-    <button type="submit">{% if seq >= exam.question_count %}제출하고 결과 보기{% else %}다음{% endif %}</button>
-  </form>
-</section>
+<div class="quiz">
+  <div class="quiz-head">
+    <span class="counter">시험 {{ seq }} / {{ exam.question_count }}</span>
+    <span class="q-meta"><span class="tag">{{ TYPE_LABELS[item.qtype] }}</span><span class="tag">{{ DIRECTION_LABELS[item.direction] }}</span></span>
+  </div>
+  <div class="bar exam-progress"><span style="width: {{ (100 * (seq - 1) / exam.question_count)|round|int }}%"></span></div>
+  <section class="card quiz-card">
+    <form method="post" action="/exam/{{ exam.id }}/{{ seq }}">
+      <p class="big quiz-prompt">{{ item.prompt }}</p>
+      {% if item.qtype == 'short' %}
+        <p><input name="response" autocomplete="off" autofocus placeholder="정답을 입력하세요"></p>
+      {% elif item.qtype == 'mc4' %}
+        <div class="choices">
+        {% for choice in choices %}
+          <label class="choice"><input type="radio" name="response" value="{{ loop.index0 }}" required><span class="choice-key">{{ loop.index }}</span><span class="choice-text">{{ choice }}</span></label>
+        {% endfor %}
+        </div>
+      {% else %}
+        <p class="hint">이 뜻(또는 단어)이 맞는 짝일까요?</p>
+        <p class="big meaning">{{ item.shown }}</p>
+        <div class="choices choices-ox">
+          <label class="choice"><input type="radio" name="response" value="O" required><span class="choice-key">O</span><span class="choice-text">맞음</span></label>
+          <label class="choice"><input type="radio" name="response" value="X"><span class="choice-key">X</span><span class="choice-text">틀림</span></label>
+        </div>
+      {% endif %}
+      <div class="quiz-actions">
+        <button type="submit" class="button-lg">{% if seq >= exam.question_count %}제출하고 결과 보기{% else %}다음{% endif %}</button>
+      </div>
+    </form>
+  </section>
+</div>
 {% endblock %}
