@@ -125,7 +125,11 @@ class WordsTest(WebTestCase):
 
     def test_csv_invalid_rows_skipped_and_wrong_encoding(self):
         data = "영단어,뜻\nonly_one\n,빈단어\nok,좋아\n".encode("utf-8-sig")
-        self.assertEqual(store.import_csv(db.connect(self.db_path), data), (1, 0, 2))
+        conn = db.connect(self.db_path)
+        try:
+            self.assertEqual(store.import_csv(conn, data), (1, 0, 2))
+        finally:
+            conn.close()   # 닫지 않으면 Windows 에서 임시 폴더를 지울 때 DB 파일이 잠긴다
         response = self.client.post("/words/import", content_type="multipart/form-data",
                                     data={"csv_file": (io.BytesIO("가나다".encode("cp949")), "x.csv")},
                                     follow_redirects=True)
