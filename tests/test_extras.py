@@ -192,7 +192,8 @@ class DashboardTest(WebTestCase):
             for back in range(3):                           # 오늘 포함 3일 연속, 하루 암기 카드 30장
                 stamp = (date.today() - timedelta(days=back)).isoformat() + "T09:00:00"
                 for _ in range(30):
-                    conn.execute("INSERT INTO study_log (word_id, day, tag, studied_at) VALUES (1, 1, 'new', ?)", (stamp,))
+                    conn.execute("INSERT INTO study_log (word_id, day, tag, studied_at, user_id) VALUES (1, 1, 'new', ?, ?)",
+                                 (stamp, self.uid))
             conn.commit()
         finally:
             conn.close()
@@ -212,7 +213,8 @@ class DashboardTest(WebTestCase):
             for back, count in {6: 4, 5: 9, 3: 12, 1: 15}.items():
                 stamp = (date.today() - timedelta(days=back)).isoformat() + "T09:00:00"
                 for _ in range(count):
-                    conn.execute("INSERT INTO study_log (word_id, day, tag, studied_at) VALUES (1, 1, 'new', ?)", (stamp,))
+                    conn.execute("INSERT INTO study_log (word_id, day, tag, studied_at, user_id) VALUES (1, 1, 'new', ?, ?)",
+                                 (stamp, self.uid))
             conn.commit()
         finally:
             conn.close()

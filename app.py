@@ -1,30 +1,38 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# 2026-11-25 - voca-web - Flask 웹 앱: 단어 등록·암기·시험·학습 통계 화면 (VOCA-FR-001~034)
+# 2026-11-25 - voca-web - Flask 웹 앱: 단어 등록·암기·시험·학습 통계·로그인 화면 (VOCA-FR-001~043)
 # 파일 위치: app.py
 
 """라우트 모음. SQL 은 store.py, 출제·계획 계산은 exam.py·study_plan.py 가 맡는다.
 
 주소는 모두 '/' 기준이다. 서버가 /2026/voca-<학번>/ 아래로 옮겨 주므로 접두어를 코드에 쓰지 않는다.
-메시지는 세션(쿠키) 대신 쿼리 문자열(msg)로 넘긴다. 그래서 SECRET_KEY 가 필요 없다.
+안내 메시지는 쿼리 문자열(msg)로 넘긴다. 로그인 상태만 서명된 세션 쿠키에 둔다(키는 auth.load_secret_key).
+
+로그인하지 않아도 볼 수 있는 곳은 첫 화면(/, 로그인·가입 안내)과 로그인·가입·정적 파일뿐이다.
+나머지 화면은 로그인으로, /api/* 는 401 JSON 으로 돌려보낸다. 단어장은 공용이고, 학습 이력·즐겨찾기·설정은 계정별이다.
 """
 
 import json
 import sqlite3
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
-from flask import Flask, abort, g, jsonify, redirect, render_template, request, url_for
+from flask import Flask, abort, g, jsonify, redirect, render_template, request, session, url_for
 
+import auth
 import db
 import exam
 import settings
 import store
 import study_plan
+import users
 
 MAX_PER_DAY = 200
 MAX_EXAM_QUESTIONS = 100
 TOP_WRONG_LIMIT = 10
 MAX_CSV_BYTES = 5 * 1024 * 1024
+SESSION_DAYS = 7
+# 로그인하지 않아도 열리는 화면(엔드포인트 이름)
+PUBLIC_ENDPOINTS = {"home", "login_page", "login", "register_page", "register", "static"}
 TYPE_LABELS = {exam.TYPE_SHORT: "단답형", exam.TYPE_MC4: "4지선다", exam.TYPE_OX: "OX"}
 DIRECTION_LABELS = {exam.DIRECTION_EN_KO: "영→한", exam.DIRECTION_KO_EN: "한→영",
                     exam.DIRECTION_MIXED: "섞기"}
@@ -50,6 +58,10 @@ def create_app(db_path=None):
     app.config["MAX_CONTENT_LENGTH"] = 20 * 1024 * 1024
     app.config["DB_PATH_OVERRIDE"] = db_path
     db.init_db(db_path)
+    app.secret_key = auth.load_secret_key(db_path or db.db_path())
+    app.config["SESSION_COOKIE_SAMESITE"] = "Lax"     # 다른 사이트에서 보낸 POST 에는 쿠키가 실리지 않는다
+    app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(days=SESSION_DAYS)
+    throttle = auth.LoginThrottle()
 
     def conn():
         if "conn" not in g:
@@ -65,19 +77,105 @@ def create_app(db_path=None):
     app.jinja_env.globals.update(TYPE_LABELS=TYPE_LABELS, DIRECTION_LABELS=DIRECTION_LABELS,
                                  TAG_LABELS=TAG_LABELS)
 
+    def uid():
+        """지금 로그인한 계정의 번호."""
+        return g.user["id"]
+
+    @app.before_request
+    def require_login():
+        """세션의 계정이 아직 있는지 확인하고, 로그인이 필요한 곳에 로그인하지 않고 오면 돌려보낸다."""
+        g.user = None
+        user_id = session.get("uid")
+        if user_id is not None:
+            g.user = users.get_user(conn(), user_id)
+            if g.user is None:          # 계정이 없어졌거나 조작된 세션이면 비운다
+                session.clear()
+        if g.user is None and request.endpoint is not None and request.endpoint not in PUBLIC_ENDPOINTS:
+            if request.path.startswith("/api/"):
+                return jsonify(error="로그인이 필요합니다."), 401
+            return redirect(url_for("home", msg="로그인이 필요합니다."))
+        return None
+
+    @app.context_processor
+    def inject_user():
+        return {"current_user": g.get("user")}
+
+    # ---------- 계정: 가입·로그인·로그아웃 (VOCA-FR-041, 042) ----------
+
+    def landing(errors=None, mode="login", status=200, username="", message=""):
+        return render_template("landing.html", errors=errors or [], mode=mode, username=username,
+                               msg=message), status
+
+    def start_session(user_id):
+        session.clear()                 # 이전 세션을 버리고 새로 시작한다(세션 고정 공격 방지)
+        session["uid"] = user_id
+        session.permanent = True
+
+    @app.get("/login")
+    def login_page():
+        return landing()
+
+    @app.get("/register")
+    def register_page():
+        return landing(mode="register")
+
+    @app.post("/login")
+    def login():
+        name = request.form.get("username", "").strip()
+        password = request.form.get("password", "")
+        key = f"{request.remote_addr}|{name.lower()}"
+        if throttle.is_blocked(key):
+            return landing(["로그인 시도가 너무 많습니다. 잠시 뒤에 다시 시도하세요."], status=429, username=name)
+        user = users.find_by_name(conn(), name)
+        if user is None:
+            auth.burn_time(password)    # 없는 아이디도 걸리는 시간이 비슷하게
+            valid = False
+        else:
+            valid = auth.verify_password(password, user["password_hash"])
+        if not valid:
+            throttle.record_failure(key)
+            return landing(["아이디 또는 비밀번호가 올바르지 않습니다."], status=401, username=name)
+        throttle.reset(key)
+        start_session(user["id"])
+        return redirect(url_for("home"))
+
+    @app.post("/register")
+    def register():
+        name = request.form.get("username", "").strip()
+        password = request.form.get("password", "")
+        problems = [p for p in (auth.validate_username(name),
+                                auth.validate_password(password, request.form.get("password2", ""))) if p]
+        if problems:
+            return landing(problems, mode="register", status=400, username=name)
+        user_id, adopted = users.create_user(conn(), name, auth.hash_password(password))
+        if user_id is None:
+            return landing(["이미 사용 중인 아이디입니다."], mode="register", status=400, username=name)
+        start_session(user_id)
+        message = "가입했습니다. 환영합니다!"
+        if adopted:
+            message += f" 이전에 쌓인 학습 기록 {adopted}건을 이 계정이 이어받았습니다."
+        return redirect(url_for("home", msg=message))
+
+    @app.post("/logout")
+    def logout():
+        session.clear()
+        return redirect(url_for("home", msg="로그아웃했습니다."))
+
     # ---------- 통계 (첫 화면) ----------
 
     @app.route("/")
     def home():
-        per_day = to_int(request.args.get("per_day"), store.get_settings(conn())["per_day"], 1, MAX_PER_DAY)
+        if g.user is None:      # 첫 화면은 로그인하지 않아도 200 으로 응답한다(서버 점검이 첫 화면을 확인한다)
+            return landing(message=request.args.get("msg", ""))
+        per_day = to_int(request.args.get("per_day"), store.get_settings(conn(), uid())["per_day"], 1, MAX_PER_DAY)
         today = date.today()
         today_word = store.word_of_day(conn(), today)
         return render_template(
-            "stats.html", per_day=per_day, progress=store.progress_summary(conn(), per_day),
-            by_exam=store.score_by_exam(conn()), by_date=store.score_by_date(conn()),
-            top_wrong=store.top_wrong_words(conn(), TOP_WRONG_LIMIT),
-            dash=store.dashboard(conn(), today), today_word=today_word,
-            favs=store.favorite_ids(conn()))
+            "stats.html", per_day=per_day, progress=store.progress_summary(conn(), uid(), per_day),
+            by_exam=store.score_by_exam(conn(), uid()), by_date=store.score_by_date(conn(), uid()),
+            top_wrong=store.top_wrong_words(conn(), uid(), TOP_WRONG_LIMIT),
+            dash=store.dashboard(conn(), uid(), today), today_word=today_word,
+            favs=store.favorite_ids(conn(), uid()), msg=request.args.get("msg", ""))
 
     # ---------- 단어 ----------
 
@@ -86,11 +184,11 @@ def create_app(db_path=None):
         query = request.args.get("q", "").strip()
         page = to_int(request.args.get("page"), 1, 1)
         only_fav = request.args.get("fav") == "1"
-        rows, total = store.search_words(conn(), query, page, only_favorites=only_fav)
+        rows, total = store.search_words(conn(), uid(), query, page, only_favorites=only_fav)
         pages = max(1, -(-total // store.PAGE_SIZE))
         return render_template("words.html", rows=rows, total=total, query=query, page=page,
                                pages=pages, msg=request.args.get("msg", ""), only_fav=only_fav,
-                               fav_total=len(store.favorite_ids(conn())))
+                               fav_total=len(store.favorite_ids(conn(), uid())))
 
     def back_to_words(message):
         return redirect(url_for("words", msg=message))
@@ -154,29 +252,29 @@ def create_app(db_path=None):
     @app.post("/words/<int:word_id>/favorite")
     def words_favorite(word_id):
         """JS 없이도 동작하는 즐겨찾기 토글(폼 전송). JS 가 있으면 /api/favorites 를 쓴다."""
-        if store.toggle_favorite(conn(), word_id) is None:
+        if store.toggle_favorite(conn(), uid(), word_id) is None:
             abort(404)
         return redirect(safe_next(request.form.get("next", "")))
 
     @app.post("/api/favorites")
     def api_favorites_toggle():
         word_id = to_int((request.get_json(silent=True) or {}).get("word_id"), 0, 0)
-        state = store.toggle_favorite(conn(), word_id) if word_id else None
+        state = store.toggle_favorite(conn(), uid(), word_id) if word_id else None
         if state is None:
             return jsonify(error="없는 단어입니다."), 404
-        return jsonify(word_id=word_id, favorite=state, count=len(store.favorite_ids(conn())))
+        return jsonify(word_id=word_id, favorite=state, count=len(store.favorite_ids(conn(), uid())))
 
     @app.get("/api/favorites")
     def api_favorites_list():
         return jsonify(words=[{"id": w.id, "term": w.term, "meaning": w.meaning,
                                "pronunciation": w.pronunciation, "example": w.example}
-                              for w in store.list_favorites(conn())])
+                              for w in store.list_favorites(conn(), uid())])
 
     # ---------- 대시보드 API ----------
 
     @app.get("/api/dashboard")
     def api_dashboard():
-        return jsonify(store.dashboard(conn(), date.today()))
+        return jsonify(store.dashboard(conn(), uid(), date.today()))
 
     @app.get("/api/words/today")
     def api_word_of_day():
@@ -185,36 +283,36 @@ def create_app(db_path=None):
             return jsonify(word=None)
         return jsonify(word={"id": word.id, "term": word.term, "meaning": word.meaning,
                              "pronunciation": word.pronunciation, "example": word.example,
-                             "favorite": word.id in store.favorite_ids(conn())})
+                             "favorite": word.id in store.favorite_ids(conn(), uid())})
 
     # ---------- 암기 ----------
 
     @app.route("/study")
     def study():
-        saved = store.get_settings(conn())
+        saved = store.get_settings(conn(), uid())
         per_day = to_int(request.args.get("per_day"), saved["per_day"], 1, MAX_PER_DAY)
-        progress = store.progress_summary(conn(), per_day)
+        progress = store.progress_summary(conn(), uid(), per_day)
         day = to_int(request.args.get("day"), progress["current_day"], 1)
         index = to_int(request.args.get("i"), 0, 0)
         plan = study_plan.build_day_plan(
-            store.all_words(conn()), store.test_stats(conn()), day, per_day,
+            store.all_words(conn()), store.test_stats(conn(), uid()), day, per_day,
             prev_ratio=saved["prev_ratio"] / 100, wrong_ratio=saved["wrong_ratio"] / 100)
         item = plan[index] if index < len(plan) else None
         return render_template("study.html", day=day, per_day=per_day, index=index, plan=plan,
                                item=item, total_days=progress["total_days"],
-                               prev_ratio=saved["prev_ratio"], favs=store.favorite_ids(conn()))
+                               prev_ratio=saved["prev_ratio"], favs=store.favorite_ids(conn(), uid()))
 
     @app.post("/study/next")
     def study_next():
         day = to_int(request.form.get("day"), 1, 1)
-        per_day = to_int(request.form.get("per_day"), store.get_settings(conn())["per_day"], 1, MAX_PER_DAY)
+        per_day = to_int(request.form.get("per_day"), store.get_settings(conn(), uid())["per_day"], 1, MAX_PER_DAY)
         index = to_int(request.form.get("i"), 0, 0)
         word_id = to_int(request.form.get("word_id"), 0)
         tag = request.form.get("tag", "")
         if tag not in TAG_LABELS:
             abort(400)
         try:
-            store.log_study(conn(), word_id, day, tag)
+            store.log_study(conn(), uid(), word_id, day, tag)
         except sqlite3.IntegrityError:
             abort(400)
         return redirect(url_for("study", day=day, per_day=per_day, i=index + 1))
@@ -223,7 +321,7 @@ def create_app(db_path=None):
 
     @app.route("/settings")
     def settings_page():
-        return render_template("settings.html", values=store.get_settings(conn()),
+        return render_template("settings.html", values=store.get_settings(conn(), uid()),
                                msg=request.args.get("msg", ""), errors=[], types=exam.TYPES,
                                directions=exam.DIRECTIONS)
 
@@ -231,10 +329,10 @@ def create_app(db_path=None):
     def settings_save():
         values, errors = settings.parse_form(request.form)
         if errors:   # 잘못된 입력은 저장하지 않고, 입력했던 값을 그대로 보여 준다
-            shown = {**store.get_settings(conn()), **{k: v for k, v in values.items() if v}}
+            shown = {**store.get_settings(conn(), uid()), **{k: v for k, v in values.items() if v}}
             return render_template("settings.html", values=shown, msg="", errors=errors,
                                    types=exam.TYPES, directions=exam.DIRECTIONS), 400
-        store.save_settings(conn(), values)
+        store.save_settings(conn(), uid(), values)
         return redirect(url_for("settings_page", msg="설정을 저장했습니다."))
 
     # ---------- 시험 ----------
@@ -243,12 +341,12 @@ def create_app(db_path=None):
     def exam_form():
         return render_template("exam_form.html", total=store.count_words(conn()),
                                msg=request.args.get("msg", ""), types=exam.TYPES,
-                               directions=exam.DIRECTIONS, defaults=store.get_settings(conn()))
+                               directions=exam.DIRECTIONS, defaults=store.get_settings(conn(), uid()))
 
     @app.post("/exam/start")
     def exam_start():
         word_list = store.all_words(conn())
-        saved = store.get_settings(conn())
+        saved = store.get_settings(conn(), uid())
         count = to_int(request.form.get("count"), saved["exam_count"], 1, MAX_EXAM_QUESTIONS)
         direction = request.form.get("direction", saved["exam_direction"])
         types = [t for t in request.form.getlist("types") if t in exam.TYPES]
@@ -261,16 +359,16 @@ def create_app(db_path=None):
         if exam.TYPE_MC4 in types and len(word_list) < exam.MC_CHOICES:
             return redirect(url_for("exam_form", msg="4지선다는 단어가 4개 이상일 때 쓸 수 있습니다."))
         rng = exam.make_rng()
-        picked = exam.pick_exam_words(word_list, store.test_stats(conn()), count, datetime.now(), rng)
+        picked = exam.pick_exam_words(word_list, store.test_stats(conn(), uid()), count, datetime.now(), rng)
         questions = [exam.build_question(word, exam.resolve_direction(direction, rng),
                                          rng.choice(types), word_list, rng) for word in picked]
-        exam_id = store.create_exam(conn(), direction, questions)
+        exam_id = store.create_exam(conn(), uid(), direction, questions)
         return redirect(url_for("exam_question", exam_id=exam_id, seq=1))
 
     @app.route("/exam/<int:exam_id>/<int:seq>")
     def exam_question(exam_id, seq):
-        exam_row = store.get_exam(conn(), exam_id)
-        item = store.get_item(conn(), exam_id, seq)
+        exam_row = store.get_exam(conn(), uid(), exam_id)
+        item = store.get_item(conn(), uid(), exam_id, seq)
         if exam_row is None or item is None:
             abort(404)
         if exam_row["finished_at"]:
@@ -283,14 +381,14 @@ def create_app(db_path=None):
 
     def next_step(exam_row, seq):
         if seq >= exam_row["question_count"]:
-            store.finish_exam(conn(), exam_row["id"])
+            store.finish_exam(conn(), uid(), exam_row["id"])
             return url_for("exam_result", exam_id=exam_row["id"])
         return url_for("exam_question", exam_id=exam_row["id"], seq=seq + 1)
 
     @app.post("/exam/<int:exam_id>/<int:seq>")
     def exam_answer(exam_id, seq):
-        exam_row = store.get_exam(conn(), exam_id)
-        item = store.get_item(conn(), exam_id, seq)
+        exam_row = store.get_exam(conn(), uid(), exam_id)
+        item = store.get_item(conn(), uid(), exam_id, seq)
         if exam_row is None or item is None:
             abort(404)
         if item["correct"] is None and not exam_row["finished_at"]:
@@ -301,10 +399,10 @@ def create_app(db_path=None):
 
     @app.route("/exam/<int:exam_id>/result")
     def exam_result(exam_id):
-        exam_row = store.get_exam(conn(), exam_id)
+        exam_row = store.get_exam(conn(), uid(), exam_id)
         if exam_row is None:
             abort(404)
-        rows = store.exam_items_with_words(conn(), exam_id)
+        rows = store.exam_items_with_words(conn(), uid(), exam_id)
         unanswered = [row["seq"] for row in rows if row["correct"] is None]
         if unanswered:
             return redirect(url_for("exam_question", exam_id=exam_id, seq=unanswered[0]))

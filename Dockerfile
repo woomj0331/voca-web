@@ -17,7 +17,7 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-COPY app.py db.py store.py exam.py study_plan.py settings.py progress.py ./
+COPY app.py db.py store.py exam.py study_plan.py settings.py progress.py auth.py users.py ./
 COPY templates ./templates
 COPY static ./static
 

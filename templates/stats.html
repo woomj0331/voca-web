@@ -43,6 +43,7 @@
 
 {% block body %}
 <h1>학습 진척 통계</h1>
+{% if msg %}<p class="notice">{{ msg }}</p>{% endif %}
 
 <section class="card word-of-day">
   <h2>오늘의 영어단어</h2>

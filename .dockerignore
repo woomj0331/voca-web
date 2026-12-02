@@ -6,6 +6,7 @@ node_modules
 __pycache__
 *.pyc
 *.db
+secret_key
 .env
 .vscode
 .idea

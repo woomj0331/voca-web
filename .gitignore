@@ -7,6 +7,9 @@
 *.db
 *.db-journal
 
+# 세션 서명 키 (DB 옆에 자동으로 생긴다. 절대 커밋하지 않는다)
+secret_key
+
 # 파이썬 캐시 / 가상환경
 __pycache__/
 *.py[cod]

@@ -15,9 +15,10 @@
   </div>
 
   {% set path = request.path %}
-  <div class="shell {% block shell_class %}{% endblock %}">
+  <div class="shell {% block shell_class %}{% endblock %}{% if not current_user %} anon{% endif %}">
     <aside class="sidebar">
       <a class="brand" href="/"><span class="brand-mark"></span><span class="brand-text">영단어 암기장</span></a>
+      {% if current_user %}
       <nav class="nav">
         <a href="/" class="{{ 'active' if path == '/' }}"><i class="ico ico-home"></i><span>대시보드</span></a>
         <a href="/study" class="{{ 'active' if path.startswith('/study') }}"><i class="ico ico-study"></i><span>학습</span></a>
@@ -25,7 +26,13 @@
         <a href="/words" class="{{ 'active' if path.startswith('/words') }}"><i class="ico ico-words"></i><span>단어장</span></a>
         <a href="/settings" class="{{ 'active' if path.startswith('/settings') }}"><i class="ico ico-set"></i><span>설정</span></a>
       </nav>
+      <div class="user-box">
+        <p class="user-name"><i class="user-dot"></i>{{ current_user.username }}</p>
+        <form method="post" action="/logout"><button type="submit" class="logout-btn">로그아웃</button></form>
+      </div>
+      {% else %}
       <p class="side-foot">Level up your vocabulary</p>
+      {% endif %}
     </aside>
 
     <main class="page" id="page">

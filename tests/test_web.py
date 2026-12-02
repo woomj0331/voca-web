@@ -14,18 +14,42 @@ import unittest
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 os.environ.setdefault("DB_PATH", os.path.join(tempfile.gettempdir(), "voca_import_check.db"))
 
+import auth
 import db
 import store
 from app import create_app
 
 SAMPLE_CSV = os.path.join(os.path.dirname(__file__), "..", "samples", "sample_words.csv")
+auth.ITERATIONS = 1000          # 테스트에서는 비밀번호 해시 반복을 낮춰 빠르게 돌린다(운영값은 auth.py)
+TEST_USER = "tester"
+TEST_PASSWORD = "tester-pass-1"
 
 
 class WebTestCase(unittest.TestCase):
+    """빈 DB 에서 시작하고, 계정 하나(tester)로 가입·로그인한 상태의 client 를 준비한다."""
+
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.db_path = os.path.join(self.tmp.name, "sub", "voca.db")   # 상위 폴더도 없는 빈 상태
         self.client = create_app(self.db_path).test_client()
+        self.register(self.client, TEST_USER, TEST_PASSWORD)
+        self.uid = 1                                                    # 처음 가입한 계정의 번호
+
+    @staticmethod
+    def register(client, username, password):
+        return client.post("/register", data={"username": username, "password": password,
+                                               "password2": password})
+
+    @staticmethod
+    def login(client, username, password):
+        return client.post("/login", data={"username": username, "password": password})
+
+    def new_client(self, username=None, password=None):
+        """같은 DB 를 쓰는 다른 브라우저. 계정을 주면 가입까지 한다."""
+        client = create_app(self.db_path).test_client()
+        if username:
+            self.register(client, username, password or "other-pass-1")
+        return client
 
     def tearDown(self):
         self.tmp.cleanup()
@@ -223,6 +247,7 @@ class SettingsTest(WebTestCase):
     def test_saved_values_survive_restart(self):       # VOCA-FR-062
         self.assertEqual(self.save().status_code, 302)
         restarted = create_app(self.db_path).test_client()    # 앱을 새로 띄워도 DB에서 읽는다
+        self.login(restarted, TEST_USER, TEST_PASSWORD)
         page = restarted.get("/settings").get_data(as_text=True)
         self.assertIn('name="per_day" value="5"', page)
         self.assertIn('name="prev_ratio" value="60"', page)
