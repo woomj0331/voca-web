@@ -40,9 +40,9 @@ def _new_words_of_day(words, day, per_day):
     return words[start:start + per_day]
 
 
-def _wrong_candidates(words, stats, per_day):
-    """자주 틀린 단어를 오답률 순으로 고른다. 최대 floor(0.2 × N)개."""
-    limit = math.floor(WRONG_RATIO * per_day)
+def _wrong_candidates(words, stats, per_day, wrong_ratio):
+    """자주 틀린 단어를 오답률 순으로 고른다. 최대 floor(wrong_ratio × N)개."""
+    limit = math.floor(wrong_ratio * per_day)
     candidates = []
     for word in words:
         stat = stats.get(word.id)
@@ -54,8 +54,11 @@ def _wrong_candidates(words, stats, per_day):
     return [word for _, _, word in candidates[:limit]]
 
 
-def build_day_plan(words, stats, day, per_day):
+def build_day_plan(words, stats, day, per_day,
+                   prev_ratio=PREV_REVIEW_RATIO, wrong_ratio=WRONG_RATIO):
     """선택한 일차의 암기 계획을 만든다.
+
+    prev_ratio·wrong_ratio 는 0~1 비율이다(설정 화면에서 바꾼다, VOCA-FR-061). 생략하면 기본값.
 
     words 는 등록 순서(id 오름차순)로 정렬돼 있어야 한다. stats 의 key 는 word.id.
     반환: PlanItem 목록. 같은 단어는 한 번만 넣고, 우선순위는 신규 > 전날 > 오답.
@@ -71,10 +74,10 @@ def build_day_plan(words, stats, day, per_day):
     prev_words = []
     if day > 1:
         previous_new = _new_words_of_day(words, day - 1, per_day)
-        prev_count = math.ceil(PREV_REVIEW_RATIO * len(previous_new))
+        prev_count = math.ceil(prev_ratio * len(previous_new))
         prev_words = previous_new[:prev_count]
 
-    wrong_words = _wrong_candidates(words, stats, per_day)
+    wrong_words = _wrong_candidates(words, stats, per_day, wrong_ratio)
 
     plan = []
     seen = set()

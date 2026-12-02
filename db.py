@@ -49,6 +49,10 @@ CREATE TABLE IF NOT EXISTS exam_items (
     correct INTEGER,
     answered_at TEXT
 );
+CREATE TABLE IF NOT EXISTS settings (
+    name TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
 CREATE INDEX IF NOT EXISTS idx_study_log_word ON study_log(word_id);
 CREATE INDEX IF NOT EXISTS idx_exam_items_word ON exam_items(word_id);
 CREATE INDEX IF NOT EXISTS idx_exam_items_exam ON exam_items(exam_id, seq);

@@ -14,6 +14,7 @@ import json
 import sqlite3
 from datetime import datetime
 
+import settings
 from exam import Stat, Word
 
 CSV_ENCODING = "utf-8-sig"          # 제공 CSV 는 UTF-8 BOM 파일이다
@@ -108,6 +109,23 @@ def import_csv(conn, raw_bytes):
             duplicated += 1
     conn.commit()   # 한 번에 커밋한다. 행마다 커밋하면 2,000행에 13초가 걸렸다.
     return added, duplicated, invalid
+
+
+# ---------- 설정 (VOCA-FR-061, 062) ----------
+
+def get_settings(conn):
+    """저장된 설정을 읽어 값 dict 로 돌려준다. 저장된 게 없으면 기본값."""
+    stored = {row["name"]: row["value"] for row in conn.execute("SELECT name, value FROM settings")}
+    return settings.from_stored(stored)
+
+
+def save_settings(conn, values):
+    """설정 값 dict 를 한 번에 저장한다(이미 있으면 덮어쓴다)."""
+    conn.executemany(
+        "INSERT INTO settings (name, value) VALUES (?, ?) "
+        "ON CONFLICT(name) DO UPDATE SET value = excluded.value",
+        list(settings.to_stored(values).items()))
+    conn.commit()
 
 
 # ---------- 암기 (VOCA-FR-011~014) ----------

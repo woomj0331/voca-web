@@ -110,6 +110,15 @@ class StudyPlanTest(unittest.TestCase):
         plan = study_plan.build_day_plan(WORDS, stats, 3, 10)
         self.assertEqual(sum(1 for p in plan if p.tag == study_plan.TAG_WRONG), 2)  # floor(10*0.2)
 
+    def test_ratios_can_be_changed(self):              # VOCA-FR-061
+        stats = {w.id: Stat(4, 4, NOW) for w in WORDS[:5]}
+        plan = study_plan.build_day_plan(WORDS, stats, 3, 10, prev_ratio=0.6, wrong_ratio=0.5)
+        tags = [p.tag for p in plan]
+        self.assertEqual(tags.count(study_plan.TAG_PREV), 6)    # ceil(10 * 0.6)
+        self.assertEqual(tags.count(study_plan.TAG_WRONG), 5)   # floor(10 * 0.5)
+        plan = study_plan.build_day_plan(WORDS, stats, 3, 10, prev_ratio=0, wrong_ratio=0)
+        self.assertEqual({p.tag for p in plan}, {study_plan.TAG_NEW})
+
     def test_no_duplicate_words(self):
         stats = {w.id: Stat(4, 4, NOW) for w in WORDS}
         plan = study_plan.build_day_plan(WORDS, stats, 2, 10)
