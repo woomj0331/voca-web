@@ -114,6 +114,25 @@ class AccessControlTest(WebTestCase):
         self.assertEqual(css.status_code, 200)
         css.close()
 
+    def test_start_page_shows_only_real_features_and_a_harmless_demo(self):
+        """시작 화면: 실제 기능만 소개하고, 지어낸 수치·후기가 없으며, 체험 위젯은 서버와 무관하다."""
+        html = self.anonymous().get("/").get_data(as_text=True)
+        for text in ("지금 시작하기", "가입 전에 먼저 체험해 보세요", "예시 화면", "일차별 암기 카드", "세 가지 퀴즈",
+                     "하루 목표", "연속 학습과 레벨", "즐겨찾기", "내 기록은 내 계정에만"):
+            self.assertIn(text, html, text)
+        self.assertGreaterEqual(html.count('href="/register"'), 2)                   # 위·아래 시작 버튼
+        self.assertGreaterEqual(html.count('href="/login"'), 2)
+        for invented in ("명이 사용", "후기", "리뷰", "평점", "다운로드"):
+            self.assertNotIn(invented, html, invented)                               # 사실이 아닌 문구를 넣지 않는다
+        self.assertNotIn("<form", html)                                              # 체험은 폼이 아니다(전송·기록 없음)
+        self.assertNotIn('name="response"', html)                                    # 실제 시험 폼의 이름과 섞이지 않는다
+        self.assertNotIn('id="flip"', html)                                          # 학습 화면 단축키(#flip)와 겹치지 않는다
+        self.assertIn('id="demo-flip"', html)
+        self.assertEqual(html.count('class="mq-opt'), 4)                             # 미니 퀴즈 보기 4개
+        self.assertEqual(html.count("is-correct"), 1)                                # 정답은 정확히 하나
+        self.assertNotRegex(html, r"https?://")
+        self.assertNotRegex(html, r"""(?:href|src|action)=[^"'\s]""")
+
     def test_login_and_register_are_separate_pages(self):
         client = self.anonymous()
         login = client.get("/login").get_data(as_text=True)

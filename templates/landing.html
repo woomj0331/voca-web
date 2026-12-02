@@ -2,31 +2,129 @@
 {% from "_icons.html" import icon %}
 {% block title %}시작하기{% endblock %}
 {% block body %}
-<div class="welcome">
+<div class="lp">
   {% if msg %}<p class="notice">{{ msg }}</p>{% endif %}
-  <h1>영어 단어,<br>차분하게 오래 가는 학습</h1>
-  <p class="lead">단어 카드로 외우고, 퀴즈로 확인하고, 하루 목표로 꾸준히 이어가세요. 학습 기록은 계정마다 따로 쌓입니다.</p>
-  <div class="cta">
-    <a class="button" href="/login">로그인</a>
-    <a class="button secondary" href="/register">회원가입</a>
-  </div>
 
-  <div class="features">
-    <section class="card">
-      <span class="feature-ic">{{ icon('study') }}</span>
-      <h2>암기 카드</h2>
-      <p>일차별로 단어를 보고 뜻을 떠올려요. 전날 단어와 자주 틀린 단어가 함께 섞입니다.</p>
-    </section>
-    <section class="card">
-      <span class="feature-ic">{{ icon('quiz') }}</span>
-      <h2>퀴즈</h2>
-      <p>단답형, 4지선다, OX로 확인하고 틀린 문항과 정답을 바로 살펴봐요.</p>
-    </section>
-    <section class="card">
-      <span class="feature-ic">{{ icon('home') }}</span>
-      <h2>학습 기록</h2>
-      <p>오늘 목표, 연속 학습일, 정답률을 한눈에 보고 레벨을 올려요.</p>
-    </section>
-  </div>
+  {# ── 1. 첫 인상: 한 줄 소개 + 시작 버튼 + 예시 화면 ── #}
+  <section class="lp-hero">
+    <div class="lp-copy">
+      <span class="lp-eyebrow">{{ icon('study') }}영어 단어 학습</span>
+      <h1 class="lp-title">영어 단어,<br>오늘도 <em>한 걸음 더.</em></h1>
+      <p class="lp-lead">암기 카드로 외우고, 퀴즈로 확인하고, 연속 학습으로 습관을 만드세요. 하루 5분이면 충분해요.</p>
+      <div class="lp-cta">
+        <a class="button" href="/register">지금 시작하기</a>
+        <a class="button secondary" href="/login">로그인</a>
+      </div>
+      <p class="lp-note">아이디와 비밀번호만 정하면 바로 시작할 수 있어요.</p>
+      <ul class="lp-chips">
+        <li>{{ icon('quiz') }}퀴즈 3가지 형식</li>
+        <li>{{ icon('layers') }}복습 자동 구성</li>
+        <li>{{ icon('lock') }}기록은 내 계정에만</li>
+      </ul>
+    </div>
+
+    <div class="lp-preview" aria-hidden="true">
+      <div class="pv-card pv-dash">
+        <div class="pv-head"><span class="pv-label">오늘 목표</span><span class="pv-chip">{{ icon('flame') }}연속 5일</span></div>
+        <p class="pv-big">7<small> / 10</small></p>
+        <div class="bar"><span style="width: 70%"></span></div>
+        <div class="pv-week">
+          <span style="height: 38%"></span><span style="height: 62%"></span><span style="height: 30%"></span><span style="height: 80%"></span>
+          <span style="height: 55%"></span><span style="height: 92%"></span><span class="today" style="height: 70%"></span>
+        </div>
+        <p class="pv-foot"><span class="pv-chip pv-chip-gold">{{ icon('trophy') }}Lv. 4</span><span>최근 7일 학습량</span></p>
+      </div>
+      <div class="pv-card pv-study">
+        <div class="pv-head"><span class="pv-label">3 / 10</span><span class="tag tag-new">신규</span></div>
+        <p class="pv-word">journey</p>
+        <p class="pv-phon">/ˈdʒɝː.ni/</p>
+        <p class="pv-meaning">여정, 여행</p>
+      </div>
+      <p class="pv-caption">예시 화면</p>
+    </div>
+  </section>
+
+  {# ── 2. 직접 체험: 가입 없이 눌러 볼 수 있는 카드와 퀴즈(기록되지 않는다) ── #}
+  <section class="lp-section lp-try">
+    <h2 class="section-title">가입 전에 먼저 체험해 보세요</h2>
+    <p class="section-sub">아래는 체험용 예시예요. 눌러 보셔도 기록되지 않아요.</p>
+    <div class="try-grid">
+      <div class="card try-card">
+        <p class="eyebrow">암기 카드</p>
+        <div class="demo-card">
+          <input type="checkbox" id="demo-flip" class="flip-input" aria-label="뜻 보기">
+          <label for="demo-flip" class="word-block"><span class="word">morning</span><span class="phon">/ˈmɔːr.nɪŋ/</span></label>
+          <label for="demo-flip" class="reveal-btn"><span class="when-closed">뜻 보기</span><span class="when-open">뜻 숨기기</span></label>
+          <div class="reveal"><div class="reveal-inner">
+            <p class="meaning">아침</p>
+            <p class="example">Good morning! Did you sleep well?</p>
+          </div></div>
+        </div>
+      </div>
+
+      <div class="card try-card">
+        <p class="eyebrow">미니 퀴즈</p>
+        <div class="mini-quiz" role="group" aria-label="미니 퀴즈 체험">
+          <p class="mq-q"><span class="mq-word">river</span>의 뜻은 무엇일까요?</p>
+          <label class="mq-opt"><input type="radio" name="demo-quiz"><span>고양이</span></label>
+          <label class="mq-opt is-correct"><input type="radio" name="demo-quiz"><span>강</span></label>
+          <label class="mq-opt"><input type="radio" name="demo-quiz"><span>책</span></label>
+          <label class="mq-opt"><input type="radio" name="demo-quiz"><span>사과</span></label>
+          <p class="mq-feedback mq-ok">정답이에요! river = 강</p>
+          <p class="mq-feedback mq-no">아쉬워요. 다시 골라 보세요.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  {# ── 3. 기능 소개: 실제로 구현된 것만 적는다 ── #}
+  <section class="lp-section">
+    <h2 class="section-title">꾸준히 하게 만드는 여섯 가지</h2>
+    <p class="section-sub">외우는 것부터 기록을 확인하는 것까지, 한 곳에서 이어져요.</p>
+    <div class="lp-features">
+      <article class="card feat">
+        <span class="feature-ic">{{ icon('study') }}</span>
+        <h3>일차별 암기 카드</h3>
+        <p>하루 학습량만큼 카드가 나와요. 전날 외운 단어와 자주 틀린 단어가 함께 섞여 복습돼요.</p>
+      </article>
+      <article class="card feat">
+        <span class="feature-ic">{{ icon('quiz') }}</span>
+        <h3>세 가지 퀴즈</h3>
+        <p>단답형, 4지선다, OX로 풀고, 영→한·한→영·섞기 중에서 방향을 골라요.</p>
+      </article>
+      <article class="card feat">
+        <span class="feature-ic">{{ icon('target') }}</span>
+        <h3>하루 목표</h3>
+        <p>오늘 얼마나 했는지 진행 바로 보여 주고, 목표를 채우면 알려 줘요.</p>
+      </article>
+      <article class="card feat">
+        <span class="feature-ic">{{ icon('flame') }}</span>
+        <h3>연속 학습과 레벨</h3>
+        <p>문제를 풀 때마다 경험치가 쌓이고, 100 경험치마다 레벨이 올라가요.</p>
+      </article>
+      <article class="card feat">
+        <span class="feature-ic">{{ icon('star') }}</span>
+        <h3>즐겨찾기</h3>
+        <p>별(★)을 눌러 어려운 단어만 따로 모아 보세요. 단어장에서 한 번에 볼 수 있어요.</p>
+      </article>
+      <article class="card feat">
+        <span class="feature-ic">{{ icon('lock') }}</span>
+        <h3>내 기록은 내 계정에만</h3>
+        <p>학습 이력과 설정은 계정마다 따로 저장돼요. 비밀번호는 암호화해서 보관해요.</p>
+      </article>
+    </div>
+  </section>
+
+  {# ── 4. 마지막 시작 유도 ── #}
+  <section class="lp-final">
+    <h2>오늘부터 한 단어씩 시작해 볼까요?</h2>
+    <p>가입은 1분이면 끝나요. 첫 단어 카드가 기다리고 있어요.</p>
+    <div class="lp-cta lp-cta-center">
+      <a class="button button-light" href="/register">지금 시작하기</a>
+      <a class="button button-ghost-light" href="/login">이미 계정이 있어요</a>
+    </div>
+  </section>
+
+  <footer class="lp-foot"><span>영단어 암기장</span><span>단어를 외우고, 확인하고, 기록해요.</span></footer>
 </div>
 {% endblock %}
